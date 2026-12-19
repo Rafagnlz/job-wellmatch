@@ -105,22 +105,24 @@ def configure_opik() -> bool:
     if _CONFIGURED:
         return True
     try:
+        import os
+
         import opik
 
         api_key = settings.opik_api_key.get_secret_value()
-        if settings.opik_url_override and not api_key:  # self-hosted Opik (Docker): no key
-            opik.configure(
-                use_local=True, url=settings.opik_url_override, project_name=settings.opik_project_name, force=True
-            )
-        else:
-            opik.configure(
-                api_key=api_key,
-                workspace=settings.opik_workspace or None,
-                url=settings.opik_url_override or None,
-                project_name=settings.opik_project_name,
-                use_local=False,
-                force=True,
-            )
+        # Environment variables of THIS process only. ``opik.configure(...)`` would also write the key and the
+        # project into the user's ~/.opik.config: it overwrote the owner's own file once, and in support mode it
+        # would copy the owner's key into another person's home folder. The SDK reads these variables natively.
+        for name, value in (
+            ("OPIK_API_KEY", api_key),
+            ("OPIK_WORKSPACE", settings.opik_workspace),
+            ("OPIK_PROJECT_NAME", settings.opik_project_name),
+            ("OPIK_URL_OVERRIDE", settings.opik_url_override),
+        ):
+            if value:
+                os.environ[name] = value
+        if api_key:  # cloud: fail now, with a clear message, instead of silently on the first trace
+            opik.Opik().auth_check()
     except Exception as exc:  # noqa: BLE001 - any Opik failure degrades to "no tracing"
         _FAILED = True
         print(

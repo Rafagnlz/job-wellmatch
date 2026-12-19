@@ -32,8 +32,14 @@ Sin la llave en `.env`, el aviso no aparece y no se envía nada.
 ## Dónde ves cada cosa
 - **Corridas de esa persona:** Opik → proyecto `wellmatch-<nombre>`.
 - **Estado simple (sin Opik):** en su PC, la pestaña *Mis ofertas* muestra «Última búsqueda» y si falló.
-- **Evaluación del programa (tuya, no depende de ninguna usuaria):** `uv run python scripts/run_local_eval.py --yes` (sin cuenta, con el CV ficticio) y los experimentos de Opik de `scripts/run_evals.py` (extracción, ranking, carta, trayectoria). Corren sobre datos de prueba en **tu** cuenta.
+- **Evaluación del programa (tuya, no depende de ninguna usuaria):** `uv run python scripts/run_local_eval.py --yes` (sin cuenta, con el CV ficticio); `uv run python scripts/run_language_matrix.py --yes --repeats 3` (el idioma no debe cambiar nada); `uv run python scripts/log_language_eval_to_opik.py --yes` (sube un experimento a Opik: el mismo CV en español e inglés, para comparar en *Experiments*); y los experimentos originales de `scripts/run_evals.py`, que piden etiquetas verificadas a mano en `data/labels/`.
+
+## Lo que ya está verificado (19 dic 2026, contra Opik en la nube)
+- Dos instalaciones simuladas (`wellmatch-demo-ana` con CV en español, `wellmatch-demo-beto` con CV en inglés) enviaron sus trazas a proyectos separados: la búsqueda, el puntaje de cada oferta y la preparación de la carta, con modelo, tokens y duración de cada paso.
+- **Las trazas llevan el CV completo, con el nombre y el correo de la persona**, y las respuestas del modelo. Por eso el consentimiento no es un trámite.
+- Sirve para dar soporte: en una de esas corridas la preparación de la carta tardó 182 s frente a 22 s en las otras, y la traza mostró que el tramo lento fue la llamada a Claude (174 s), no la comprobación de frases.
+- La app ya **no escribe** `~/.opik.config` de nadie: la llave y el proyecto viajan solo en variables de entorno de ese proceso. (Antes, `opik.configure` sobrescribía ese archivo; con el modo soporte habría copiado tu llave al archivo personal de la otra persona.)
 
 ## Lo que todavía no está verificado
-- El envío de trazas con `claude -p` se probó contra un servidor Opik falso local, **no contra Opik en la nube**. Hazlo una vez con tu propia llave y mira qué contiene realmente una traza antes de usarlo con otra persona.
-- No he confirmado cuánto tiempo guarda Opik las trazas ni si el plan gratis permite varios espacios de trabajo: revísalo en su documentación.
+- Cuánto tiempo guarda Opik las trazas y si el plan gratis permite varios espacios de trabajo: revísalo en su documentación.
+- Cómo se ve el panel en el navegador de otra persona: nunca debería poder abrirlo, pero su llave sí abre tu espacio de trabajo (ver arriba: usa uno aparte).

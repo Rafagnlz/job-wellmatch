@@ -1,0 +1,32 @@
+# Hand-written label for data/fixture_cvs/petro_produccion_en.txt: the same fictional CV as
+# petro_produccion_co.pdf, in English. The author wrote both CVs, so the label is verified by construction.
+# seniority: 7 years -> senior (rule in the extraction prompt: 5 or more years).
+verified: true
+expected:
+  name: Laura Ospina Restrepo
+  seniority: senior
+  primary_roles:
+  - production engineer
+  - hse engineer
+  skills:
+  - nodal analysis
+  - electrosubmersible pumping (esp)
+  - rod pumping
+  - pipesim
+  - ofm
+  - well testing
+  - iso 45001
+  - root cause analysis
+  - excel
+  - power bi
+  - artificial lift
+  - process safety
+  - hse
+  years_experience: 7.0
+  locations:
+  - Bogotá, Colombia
+  - Llanos Orientales, Colombia
+  languages:
+  - Spanish
+  - English
+  remote_ok: true

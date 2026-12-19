@@ -123,3 +123,24 @@ def test_node_skips_the_second_reading_when_the_budget_is_spent(monkeypatch):
     monkeypatch.setattr(vt, "adjudicate", must_not_run)
     update = vt.validate_tailoring(_state(llm_calls=25))
     assert update["fabrication_flags"] >= 1 and "llm_calls" not in update
+
+
+def test_one_hiccup_is_retried(monkeypatch):
+    calls = {"n": 0}
+
+    class _Flaky(_Model):
+        def invoke(self, prompt):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise RuntimeError("hiccup")
+            return super().invoke(prompt)
+
+    model = _Flaky(AdjudicationVerdict(id=1, supported=True, evidence=REAL_PASSAGE))
+    report, called = adjudicate(_report(TRANSLATED), SAMPLE_CV, model)
+    assert called and calls["n"] == 2 and report.flags == 0
+
+
+def test_two_failures_say_so_on_stderr_and_keep_the_flags(capsys):
+    report, called = adjudicate(_report(TRANSLATED), SAMPLE_CV, _Model(boom=True))
+    assert called and report.flags == 1
+    assert "segunda lectura no estuvo disponible" in capsys.readouterr().err

@@ -78,10 +78,10 @@ def test_bad_opik_key_never_breaks_a_run(monkeypatch, capsys):
     monkeypatch.setattr(tracing, "_CONFIGURED", False)
     monkeypatch.setattr(tracing, "_FAILED", False)
 
-    def boom(**kwargs):
+    def boom(self, *args, **kwargs):
         raise opik.exceptions.ConfigurationError("API key is incorrect.")
 
-    monkeypatch.setattr(opik, "configure", boom)
+    monkeypatch.setattr(opik.Opik, "auth_check", boom)
     assert tracing.get_tracer("hilo", ["t"]) is None
     assert tracing.get_tracer("hilo", ["t"]) is None  # second call: no retry, no second warning
     assert capsys.readouterr().err.count("Opik no se pudo configurar") == 1
@@ -89,3 +89,23 @@ def test_bad_opik_key_never_breaks_a_run(monkeypatch, capsys):
 
 def test_other_providers_are_left_alone():
     assert not ClaudeCLIUsageExtractor().is_provider_run({"extra": {"metadata": {"ls_provider": "openai"}}})
+
+
+def test_configuring_opik_never_writes_the_users_config_file(monkeypatch, tmp_path):
+    """The key and project go to this process's environment only: no ~/.opik.config is created or changed."""
+    import opik
+
+    from job_scout import tracing
+
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("OPIK_ENABLED", "true")
+    monkeypatch.setenv("OPIK_API_KEY", "una-llave")
+    monkeypatch.setenv("OPIK_PROJECT_NAME", "wellmatch-ana")
+    monkeypatch.setattr(tracing, "_CONFIGURED", False)
+    monkeypatch.setattr(tracing, "_FAILED", False)
+    monkeypatch.setattr(opik.Opik, "auth_check", lambda self: None)
+    monkeypatch.setattr(tracing, "register_claude_cli_usage", lambda: None)
+
+    assert tracing.configure_opik() is True
+    assert not (tmp_path / ".opik.config").exists()

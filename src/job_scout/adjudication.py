@@ -16,15 +16,13 @@ given too, because a sentence can mix a fact about the candidate with a fact abo
 
 from __future__ import annotations
 
-import logging
+import sys
 
 from job_scout.config import get_settings
 from job_scout.graph.prompts.adjudicate import ADJUDICATE_PROMPT
 from job_scout.graph.schemas import AdjudicationResult, ClearedClaim, FabricationReport
 from job_scout.llm import get_chat_model
 from job_scout.validation import _fact_tokens, _is_number, _normalize, _token_in
-
-log = logging.getLogger(__name__)
 
 _MIN_EVIDENCE_CHARS = 10
 
@@ -51,11 +49,21 @@ def adjudicate(report: FabricationReport, cv_text: str, model=None, job_text: st
 
     claims = "\n".join(f"{i}. {f.text}" for i, f in enumerate(eligible, start=1))
     prompt = ADJUDICATE_PROMPT.format(cv=cv_text, job=job_text or "(no job posting available)", claims=claims)
-    try:
-        llm = model or get_chat_model(get_settings().scout_model, temperature=0.0).with_structured_output(AdjudicationResult)
-        result: AdjudicationResult = llm.invoke(prompt)
-    except Exception as exc:  # noqa: BLE001 - guard 3: the second reading must never break an application
-        log.warning("second reading skipped: %s: %s", type(exc).__name__, exc)
+    result: AdjudicationResult | None = None
+    last_error: Exception | None = None
+    llm = model or get_chat_model(get_settings().scout_model, temperature=0.0).with_structured_output(AdjudicationResult)
+    for _attempt in range(2):  # one retry: a single hiccup of the model must not bury the user in false alarms
+        try:
+            result = llm.invoke(prompt)
+            break
+        except Exception as exc:  # noqa: BLE001 - guard 3: the second reading must never break an application
+            last_error = exc
+    if result is None:
+        print(
+            f"Aviso: la segunda lectura no estuvo disponible ({type(last_error).__name__}); "
+            "se muestran las marcas de la primera comprobación sin revisar.",
+            file=sys.stderr,
+        )
         return report, True
 
     cleared: list[ClearedClaim] = []
