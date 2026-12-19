@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -31,20 +32,27 @@ class Settings(BaseSettings):
 
     scout_model: str = Field(default="openai:gpt-4o-mini", alias="SCOUT_MODEL")
     scout_tailor_model: str = Field(default="openai:gpt-4o-mini", alias="SCOUT_TAILOR_MODEL")
+    # Who answers the LLM calls. claude_cli (default since Dec 18 2026, Rafa's "camino B"):
+    # the person's own Claude Code login (`claude -p`, no key, cost 0), using CLAUDE_CLI_MODEL
+    # for every node. anthropic_api: the SCOUT_*_MODEL strings above, with an API key.
+    llm_provider: Literal["anthropic_api", "claude_cli"] = Field(default="claude_cli", alias="LLM_PROVIDER")
+    claude_cli_model: str = Field(default="haiku", alias="CLAUDE_CLI_MODEL")
 
     openai_api_key: SecretStr = Field(default=SecretStr(""), alias="OPENAI_API_KEY")
+    anthropic_api_key: SecretStr = Field(default=SecretStr(""), alias="ANTHROPIC_API_KEY")
 
     opik_api_key: SecretStr = Field(default=SecretStr(""), alias="OPIK_API_KEY")
     opik_workspace: str = Field(default="", alias="OPIK_WORKSPACE")
     opik_project_name: str = Field(default="job-scout", alias="OPIK_PROJECT_NAME")
     opik_enabled: bool = Field(default=True, alias="OPIK_ENABLED")
+    # A self-hosted Opik (e.g. the Docker install) instead of Comet's cloud. Needs no API key.
+    opik_url_override: str = Field(default="", alias="OPIK_URL_OVERRIDE")
 
     jsearch_api_key: SecretStr = Field(default=SecretStr(""), alias="JSEARCH_API_KEY")
     adzuna_app_id: SecretStr = Field(default=SecretStr(""), alias="ADZUNA_APP_ID")
     adzuna_app_key: SecretStr = Field(default=SecretStr(""), alias="ADZUNA_APP_KEY")
 
     tavily_api_key: SecretStr = Field(default=SecretStr(""), alias="TAVILY_API_KEY")
-
 
     max_llm_calls_per_run: int = Field(default=25, alias="MAX_LLM_CALLS_PER_RUN")
     scout_max_jobs: int = Field(default=10, alias="SCOUT_MAX_JOBS")
@@ -105,9 +113,8 @@ class Settings(BaseSettings):
 
     @property
     def has_opik(self) -> bool:
-        """Whether Opik tracing is enabled and has an API key."""
-        return self.opik_enabled and bool(self.opik_api_key.get_secret_value())
-
+        """Whether Opik tracing is enabled and has somewhere to send traces (cloud key or self-hosted URL)."""
+        return self.opik_enabled and bool(self.opik_api_key.get_secret_value() or self.opik_url_override)
 
 
 @lru_cache(maxsize=1)

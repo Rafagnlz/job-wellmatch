@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import contextlib
 import subprocess
+import sys
 from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
@@ -24,6 +25,7 @@ from job_scout.graph.prompts.tailor import TAILOR_PROMPT, TAILOR_PROMPT_NAME
 from job_scout.profile import EXTRACT_PROFILE_PROMPT, EXTRACT_PROFILE_PROMPT_NAME
 
 _CONFIGURED = False
+_FAILED = False  # set once Opik failed to configure, so a bad key warns once instead of every call
 
 
 @lru_cache(maxsize=1)
@@ -42,23 +44,92 @@ def git_sha() -> str:
         return "unknown"
 
 
+CLAUDE_CLI_PROVIDER = "claude-cli"
+
+
+class ClaudeCLIUsageExtractor:
+    """Teach Opik's LangChain tracer to read a ``claude -p`` call.
+
+    Opik only recognizes the providers it ships extractors for (OpenAI,
+    Anthropic with an API key, ...). Without this, a ``ChatClaudeCLI`` span
+    would show no model and no tokens. The provider is recorded as
+    ``claude-cli`` on purpose: Opik then computes no dollar cost, which is the
+    truth, since the person's subscription pays, not an API bill.
+    """
+
+    PROVIDER = CLAUDE_CLI_PROVIDER
+
+    def is_provider_run(self, run_dict: dict[str, Any]) -> bool:
+        metadata = (run_dict.get("extra") or {}).get("metadata") or {}
+        return metadata.get("ls_provider") == CLAUDE_CLI_PROVIDER
+
+    def get_llm_usage_info(self, run_dict: dict[str, Any]):
+        from opik import llm_usage
+
+        llm_output = (run_dict.get("outputs") or {}).get("llm_output") or {}
+        metadata = (run_dict.get("extra") or {}).get("metadata") or {}
+        return llm_usage.LLMUsageInfo(
+            provider=CLAUDE_CLI_PROVIDER,
+            model=llm_output.get("model_name") or metadata.get("ls_model_name"),
+            usage=llm_output.get("token_usage"),
+        )
+
+
+def register_claude_cli_usage() -> bool:
+    """Add ``ClaudeCLIUsageExtractor`` to Opik's extractor list, once. Best effort.
+
+    Opik exposes no public hook for a custom LangChain provider, so this
+    appends to its internal registry; if a future Opik moves it, tracing still
+    works and only the model/token columns go blank (the test catches that).
+    """
+    try:
+        from opik.integrations.langchain.provider_usage_extractors import usage_extractor
+    except ImportError:
+        return False
+    registry = usage_extractor._REGISTERED_PROVIDER_USAGE_EXTRACTORS
+    if not any(isinstance(e, ClaudeCLIUsageExtractor) for e in registry):
+        registry.insert(0, ClaudeCLIUsageExtractor())
+    return True
+
+
 def configure_opik() -> bool:
-    """Configure the Opik SDK once. Returns True if tracing is active."""
-    global _CONFIGURED
+    """Configure the Opik SDK once. Returns True if tracing is active.
+
+    Observability must never take the product down: a wrong key, no internet
+    or an Opik outage prints one warning and the run continues untraced.
+    """
+    global _CONFIGURED, _FAILED
     settings = get_settings()
-    if not settings.has_opik:
+    if not settings.has_opik or _FAILED:
         return False
     if _CONFIGURED:
         return True
-    import opik
+    try:
+        import opik
 
-    opik.configure(
-        api_key=settings.opik_api_key.get_secret_value(),
-        workspace=settings.opik_workspace or None,
-        project_name=settings.opik_project_name,
-        use_local=False,
-        force=True,
-    )
+        api_key = settings.opik_api_key.get_secret_value()
+        if settings.opik_url_override and not api_key:  # self-hosted Opik (Docker): no key
+            opik.configure(
+                use_local=True, url=settings.opik_url_override, project_name=settings.opik_project_name, force=True
+            )
+        else:
+            opik.configure(
+                api_key=api_key,
+                workspace=settings.opik_workspace or None,
+                url=settings.opik_url_override or None,
+                project_name=settings.opik_project_name,
+                use_local=False,
+                force=True,
+            )
+    except Exception as exc:  # noqa: BLE001 - any Opik failure degrades to "no tracing"
+        _FAILED = True
+        print(
+            f"Aviso: Opik no se pudo configurar ({type(exc).__name__}: {exc}). "
+            "La búsqueda sigue sin trazas; revisa OPIK_API_KEY y OPIK_WORKSPACE en .env.",
+            file=sys.stderr,
+        )
+        return False
+    register_claude_cli_usage()
     _CONFIGURED = True
     return True
 
@@ -70,7 +141,8 @@ def get_tracer(thread_id: str, tags: list[str], metadata: dict[str, Any] | None 
     from opik.integrations.langchain import OpikTracer
 
     settings = get_settings()
-    meta = {"git_sha": git_sha(), "model": settings.scout_model, **(metadata or {})}
+    model = f"claude-cli:{settings.claude_cli_model}" if settings.llm_provider == "claude_cli" else settings.scout_model
+    meta = {"git_sha": git_sha(), "model": model, "llm_provider": settings.llm_provider, **(metadata or {})}
     return OpikTracer(
         tags=tags,
         metadata=meta,

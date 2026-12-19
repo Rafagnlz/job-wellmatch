@@ -20,7 +20,11 @@ them is the reader's exercise):
   name) are checked at all. A sentence that misses on every single reference
   gets one more chance against two-reference combinations, because true
   sentences are often assembled from two corpus items. Motivation sentences
-  are unverifiable and skipped.
+  are unverifiable and skipped. First-person experience claims ("I have worked
+  in remote settings") are checked even without numbers or names, and only the
+  CV can ground them. A sentence about the job may take its numbers and names
+  from the posting. Greetings and sign-offs are skipped by how they read, not
+  by position, so a claim in the last sentence is still checked.
 - Skill ratio (``SCOUT_FAB_SKILL_RATIO``, default 0.85) applies when the CV
   yielded a skills section; a skill whose words are a subset of a corpus
   skill's words also passes ("AWS" is grounded by "basic AWS" — claiming less
@@ -100,14 +104,101 @@ def _looks_factual(sentence: str) -> bool:
     """Whether a cover-letter sentence makes a checkable claim.
 
     A digit (metrics, years) or a capitalized multi-word token mid-sentence
-    (product/company/tool names) marks a sentence as factual. Everything else
-    (motivation, enthusiasm) is unverifiable by design and skipped.
+    (product/company/tool names) marks a sentence as factual, and so does any
+    first-person experience claim (see ``_is_experience_claim``). Everything
+    else (motivation, enthusiasm) is unverifiable by design and skipped.
     """
+    if _is_experience_claim(sentence):
+        return True
     if len(sentence.split()) < _MIN_FACTUAL_SENTENCE_WORDS:
         return False
     if re.search(r"\d", sentence):
         return True
     return bool(re.search(r"\b[A-Z][a-z]+ [A-Z][a-z]+", sentence[1:]))
+
+
+# A claim about the candidate's own past or abilities, with or without numbers:
+# "I have worked in remote settings", "I led field crews", "My skills include
+# Rust", "He trabajado en campo", "Lideré el equipo". These must be grounded in
+# the CV itself: the job posting can never prove what the candidate did.
+_IRREGULAR_PAST = "built|led|ran|taught|spent|held|hold|made|won|grew|drove|wrote|oversaw|took|brought|kept|sold|know|speak"
+# Past-tense verbs that talk about the job or a feeling, not the candidate's track record.
+_NOT_EXPERIENCE_VERBS = (
+    "need|needed|indeed|proceed|succeed|exceed|noticed|wanted|hoped|enjoyed|appreciated|admired|liked|loved|"
+    "decided|applied|followed|discovered|heard|read|reached|wondered|imagined"
+)
+_EXPERIENCE_EN = re.compile(
+    rf"\b(?:I|I've|I'd)\s+(?:(?:have|had|also|personally|previously|successfully)\s+)*"
+    rf"(?!(?:{_NOT_EXPERIENCE_VERBS})\b)(?:\w+ed|{_IRREGULAR_PAST})\b"
+    r"|\bI\s+(?:have|hold)\s+(?:an?\s+)?(?:\w+\s+){0,2}"
+    r"(?:experience|degree|phd|master'?s?|bachelor'?s?|certificat\w*|licen[cs]e|diploma)\b"
+    r"|\bI(?:'ve|\s+have)\s+(?:over\s+|more\s+than\s+|nearly\s+|almost\s+)?\w+\s+years?\b"
+    r"|\bmy\s+(?:skills?|experience|background|expertise|degree|work)\s+"
+    r"(?:include[sd]?|is|was|are|were|spans?|covers?|in|with|as|at)\b"
+    r"|\bI\s+am\s+(?:a|an|experienced|skilled|proficient|certified|fluent|trained|qualified)\b"
+    r"|\byears\s+of\s+experience\b",
+    re.IGNORECASE,
+)
+_EXPERIENCE_ES = re.compile(
+    r"\b(?:he|hemos)\s+\w+(?:ado|ido)\b"
+    r"|\b(?:tengo|cuento\s+con)\s+(?:\w+\s+)?(?:experiencia|años|conocimientos?)\b"
+    r"|\bmi\s+(?:experiencia|trayectoria|formación|perfil)\b"
+    r"|\bsoy\s+(?:ingenier[oa]|especialista|experto|experta|profesional)\b"
+    r"|\b(?!(?:así|aquí|allí|ahí|sí|mí|qué|café|también|además)\b)\w{3,}[éí]\b",
+    re.IGNORECASE,
+)
+
+
+def _is_experience_claim(sentence: str) -> bool:
+    """Whether the sentence asserts something about the candidate's own experience."""
+    if len(sentence.split()) < 3:
+        return False
+    return bool(_EXPERIENCE_EN.search(sentence) or _EXPERIENCE_ES.search(sentence))
+
+
+# Greeting and sign-off lines are checked by what they look like, not by where
+# they sit: an invented claim placed in the last sentence must not slip through.
+_GREETING = re.compile(
+    r"^(?:dear|hello|hi|to whom|greetings|estimad[oa]s?|señor(?:es|a)?|hola|apreciad[oa]s?|cordial saludo)\b", re.IGNORECASE
+)
+_SIGNOFF = re.compile(
+    r"^(?:best|kind|warm)?\s*(?:regards|wishes)|^(?:sincerely|yours|respectfully|thank you|thanks|cheers)\b"
+    r"|^(?:atentamente|cordialmente|saludos|un saludo|gracias|quedo atent[oa])\b",
+    re.IGNORECASE,
+)
+
+
+def _is_greeting_or_signoff(sentence: str) -> bool:
+    return bool(_GREETING.match(sentence) or _SIGNOFF.match(sentence))
+
+
+# The checkable facts in a sentence: numbers and capitalized names (not the
+# sentence's first word and not "I"). Used to ground job-related sentences.
+_FACT_TOKEN = re.compile(r"\d+(?:[.,]\d+)?|\b[A-ZÁÉÍÓÚÑ][\wÁÉÍÓÚÑáéíóúñ]+")
+
+
+def _fact_tokens(sentence: str) -> list[str]:
+    first = re.sub(r"\W", "", sentence.split()[0]) if sentence.split() else ""
+    tokens = [t for t in _FACT_TOKEN.findall(sentence) if t not in {"I", first}]
+    return [_normalize(t) for t in tokens if _normalize(t)]
+
+
+def _token_in(token: str, haystack: str, words: set[str]) -> bool:
+    if token.isdigit():  # "7" is in "14x7", but not inside "2026"
+        return re.search(rf"(?<!\d){token}(?!\d)", haystack) is not None
+    return token in words or f" {token} " in f" {haystack} "
+
+
+def _facts_grounded(sentence: str, haystack: str) -> bool:
+    """Every number and proper name in the sentence appears in ``haystack`` (normalized).
+
+    Numbers and names survive translation ("14x7", "BES", "Power BI"), so this
+    also grounds an English letter written from a Spanish CV. A sentence with
+    no such facts is never grounded this way.
+    """
+    tokens = _fact_tokens(sentence)
+    words = set(haystack.split())
+    return bool(tokens) and all(_token_in(t, haystack, words) for t in tokens)
 
 
 def _split_sentences(text: str) -> list[str]:
@@ -124,11 +215,15 @@ def validate_pack(
     corpus: CandidateCorpus,
     research_notes: str | None = None,
     job_context: list[str] | None = None,
+    job_description: str | None = None,
 ) -> FabricationReport:
     """Check every claim in the pack against the corpus. Deterministic, no LLM.
 
     ``job_context`` (e.g. job title and company) is added to the cover-letter
     reference texts so "I am applying for X at Y" is not flagged.
+    ``job_description`` grounds sentences ABOUT THE JOB ("your team works
+    within 3 hours of Eastern Time"): their numbers and names may come from the
+    posting. It never grounds a claim about the candidate's own experience.
     """
     settings = get_settings()
     bullet_ratio = settings.fab_bullet_ratio
@@ -208,9 +303,14 @@ def validate_pack(
     references = [item.text for item in corpus.items] + list(job_context or [])
     if research_notes:
         references.extend(_split_sentences(research_notes))
+    # Text a job-related sentence's numbers and names may come from: the CV,
+    # the research, the job title/company and the posting itself.
+    job_haystack = _normalize(" ".join([*references, job_description or ""]))
+    # What the candidate's OWN claims may lean on: the CV (and LinkedIn) only.
+    cv_haystack = _normalize(" ".join(item.text for item in corpus.items))
     sentences = _split_sentences(pack.cover_letter)
     for n, sentence in enumerate(sentences, start=1):
-        if n == 1 or n == len(sentences):  # greeting / sign-off lines
+        if _is_greeting_or_signoff(sentence):
             continue
         if not _looks_factual(sentence):
             continue
@@ -218,6 +318,12 @@ def validate_pack(
         best = _best_ratio(sentence, references)
         if best < letter_ratio:
             best = max(best, _best_pair_ratio(sentence, references))
+        if best < letter_ratio:
+            if _is_experience_claim(sentence):
+                if _facts_grounded(sentence, cv_haystack):
+                    continue  # every number and name the candidate claims is in their CV
+            elif _facts_grounded(sentence, job_haystack):
+                continue  # about the job, and every fact in it is in the CV or the posting
         if best < letter_ratio:
             flagged.append(
                 FlaggedClaim(

@@ -18,6 +18,7 @@ load with ``preferences=None``; callers fall back to the profile's own hints.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import NamedTuple
@@ -51,6 +52,32 @@ def load_candidate() -> StoredCandidate | None:
         return StoredCandidate(profile, str(payload["cv_text"]), payload.get("preferences"))
     except (OSError, ValueError, KeyError):
         return None
+
+
+def apply_preferences(profile: Profile, preferences: dict | None) -> Profile:
+    """The profile the SEARCH sees: extraction fields overridden by the human's choice.
+
+    The stored profile stays untouched — it is what the extractor measured and
+    what evaluation grades. Only the search runs on the chosen locations. Used
+    by both the app's search and the daily run, so they search the same places.
+    """
+    if not preferences:
+        return profile
+    return profile.model_copy(
+        update={"locations": list(preferences.get("locations") or []), "remote_ok": bool(preferences.get("remote"))}
+    )
+
+
+def cv_fingerprint(stored: StoredCandidate | None = None) -> str:
+    """A short id of the CV a score was computed against ("" when there is none).
+
+    Mis ofertas keeps it next to each saved job, so when the person uploads a
+    different CV the old scores are flagged instead of silently trusted.
+    """
+    stored = stored if stored is not None else load_candidate()
+    if stored is None or not stored.cv_text.strip():
+        return ""
+    return hashlib.sha256(stored.cv_text.strip().encode("utf-8")).hexdigest()[:12]
 
 
 def clear_candidate() -> None:

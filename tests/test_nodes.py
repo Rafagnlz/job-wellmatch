@@ -23,7 +23,9 @@ def test_fetch_jobs_uses_llm_tool_args(monkeypatch, sample_profile, sample_jobs)
 
     monkeypatch.setattr(fetch_mod, "run_search", fake_run_search)
     out = fetch_jobs({"profile": sample_profile, "llm_calls": 1})
-    assert captured == {"query": "ml engineer", "country": "de", "remote": True}
+    # Remote is a preference for the ranker, never a search filter (JSearch would then hide every
+    # on-site job), so the search runs with remote=False even when the model asks for True.
+    assert captured == {"query": "ml engineer", "country": "de", "remote": False}
     assert out["jobs"] == sample_jobs
     assert out["jobs_sources"] == ["adzuna"]
     assert out["search_query"] == "ml engineer"

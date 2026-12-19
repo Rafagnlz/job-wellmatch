@@ -31,7 +31,7 @@ def _render_profile(profile: Profile) -> str:
         f"Skills: {', '.join(profile.skills)}\n"
         f"Years experience: {profile.years_experience}\n"
         f"Locations: {', '.join(profile.locations)}\n"
-        f"Remote ok: {profile.remote_ok}"
+        f"Remote work: {'acceptable, do not lower the score for a remote role' if profile.remote_ok else 'not wanted'}"
     )
 
 

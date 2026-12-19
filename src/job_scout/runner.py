@@ -26,11 +26,11 @@ _PRICES_PER_MTOK: dict[str, tuple[float, float]] = {
 }
 
 _NODE_STATUS = {
-    "fetch_jobs": "searching jobs…",
-    "rank_jobs": "ranking jobs…",
-    "reformulate_query": "broadening the search…",
-    "tailor": "drafting the application…",
-    "validate_tailoring": "checking every claim against your CV…",
+    "fetch_jobs": "buscando ofertas…",
+    "rank_jobs": "ordenando ofertas por encaje…",
+    "reformulate_query": "ampliando la búsqueda…",
+    "tailor": "escribiendo la carta y adaptando la hoja de vida…",
+    "validate_tailoring": "comprobando cada frase contra tu hoja de vida…",
 }
 
 
@@ -186,9 +186,9 @@ def _status_line(node_name: str, update: dict) -> str:
     """Human-readable progress line for a completed node."""
     if node_name == "fetch_jobs":
         attempt = update.get("reformulation_count", 0) + 1
-        return f"searching jobs (attempt {attempt})… {len(update.get('jobs', []))} found"
+        return f"buscando ofertas (intento {attempt})… {len(update.get('jobs', []))} encontradas"
     if node_name == "rank_jobs":
-        return f"ranking {len(update.get('ranked_jobs', []))} jobs…"
+        return f"ordenando {len(update.get('ranked_jobs', []))} ofertas por encaje…"
     return _NODE_STATUS.get(node_name, f"{node_name}…")
 
 

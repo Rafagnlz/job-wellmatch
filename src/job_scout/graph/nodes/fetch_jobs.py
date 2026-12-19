@@ -26,7 +26,9 @@ _SYSTEM = (
     "Build the query around the candidate's most recent and most relevant "
     "experience — their current or latest role and strongest skills, at the right "
     "seniority — rather than a broad catch-all or an older, adjacent role. "
-    "Pick a country code from their location and set the remote flag from their preference."
+    "Pick a country code from their location and leave the remote flag false (remote postings are already included). "
+    "Write the query in the language local job ads use in that country (for example Spanish for Colombia: "
+    "'ingeniero de petróleos', not 'petroleum engineer'), because job boards match the ad's own wording."
 )
 
 
@@ -39,7 +41,7 @@ def _build_prompt(state: AgentState) -> str:
         f"Key skills: {', '.join(profile.skills[:15])}",
         f"Summary: {profile.raw_summary or 'n/a'}",
         f"Locations: {', '.join(profile.locations) or 'unknown'}",
-        f"Open to remote: {profile.remote_ok}",
+        f"Open to remote: {profile.remote_ok} (a preference; do not restrict the search to remote)",
     ]
     reformulated = state.get("search_query")
     if state.get("reformulation_count", 0) and reformulated:
@@ -69,12 +71,14 @@ def fetch_jobs(state: AgentState) -> dict:
         args = message.tool_calls[0]["args"]
         query = args.get("query") or " ".join(profile.primary_roles[:2])
         country = args.get("country")
-        remote = bool(args.get("remote", profile.remote_ok))
+        # Remote is a preference for the ranker, never a search filter: with
+        # remote=True JSearch returns ONLY remote jobs and hides every on-site one.
+        remote = False
     else:
         errors.append("fetch_jobs: LLM issued no tool call; used profile-derived query")
         query = " ".join(profile.primary_roles[:2]) or " ".join(profile.skills[:3])
         country = None
-        remote = profile.remote_ok
+        remote = False
 
     jobs, sources = run_search(query=query, location=location, country=country, remote=remote, limit=settings.scout_max_jobs)
     jobs = _dedupe_with_existing(state.get("jobs", []), jobs)[:MERGED_CEILING]

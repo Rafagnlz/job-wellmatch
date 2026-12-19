@@ -108,3 +108,36 @@
     - English
     - German
     remote_ok: true
+- cv_file: petro_produccion_co.pdf
+  # Fictional CV written for this repo; its author set these labels, so they
+  # are verified by construction. seniority: 7 years, led root-cause analysis
+  # and a 6-person field crew -> senior (borderline with mid: watch run-to-run).
+  verified: true
+  expected:
+    name: Laura Ospina Restrepo
+    seniority: senior
+    primary_roles:
+    - ingeniera de producción
+    - ingeniera hse
+    skills:
+    - análisis nodal
+    - bombeo electrosumergible (bes)
+    - bombeo mecánico
+    - pipesim
+    - ofm
+    - pruebas de pozo
+    - iso 45001
+    - análisis de causa raíz
+    - excel
+    - power bi
+    - levantamiento artificial
+    - seguridad de procesos
+    - hse
+    years_experience: 7.0
+    locations:
+    - Bogotá, Colombia
+    - Llanos Orientales, Colombia
+    languages:
+    - español
+    - inglés (intermedio)
+    remote_ok: true

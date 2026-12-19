@@ -1,0 +1,3 @@
+# Windows launchers must keep CRLF line endings, even in a ZIP downloaded from GitHub
+*.bat text eol=crlf
+*.cmd text eol=crlf

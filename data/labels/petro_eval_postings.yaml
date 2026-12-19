@@ -1,0 +1,34 @@
+# Fictional job postings for the local evaluation of the petroleum CV
+# (data/fixture_cvs/petro_produccion_co.pdf). Companies are invented.
+# expected_band is the fit score a sensible ranker should give: the ranking
+# check passes when the score lands inside it.
+- job_id: eval-petro-alta
+  title: Ingeniero(a) de Producción Senior
+  company: Orinoquía Petróleo S.A.S.
+  location: Yopal, Casanare, Colombia
+  expected_band: [70, 100]
+  tailor: true
+  description: >-
+    Buscamos ingeniero(a) de producción con 5+ años en campos de crudo pesado. Responsabilidades:
+    optimización de pozos con bombeo electrosumergible (BES) y bombeo mecánico, análisis nodal en PIPESIM,
+    seguimiento de fallas de equipos, coordinación de cuadrillas de campo. Turnos 14x7 en Yopal.
+    Deseable: experiencia en recobro mejorado (inyección de agua), inglés técnico, Power BI.
+- job_id: eval-petro-media
+  title: Coordinador(a) HSE de Perforación
+  company: Taladros del Meta Ltda.
+  location: Villavicencio, Meta, Colombia
+  expected_band: [40, 75]
+  tailor: false
+  description: >-
+    Coordinador(a) HSE para operaciones de perforación. Requisitos: 8+ años en HSE de perforación,
+    licencia en salud ocupacional vigente, auditor ISO 45001 e ISO 14001, manejo de indicadores HSE
+    y liderazgo de equipos de 15+ personas. Disponibilidad para turnos en campo.
+- job_id: eval-petro-baja
+  title: Desarrollador(a) Frontend React
+  company: Pixel Andino S.A.S.
+  location: Medellín, Colombia
+  expected_band: [0, 20]
+  tailor: false
+  description: >-
+    Desarrollador(a) frontend con 3+ años en React, TypeScript y CSS. Construirás interfaces web
+    para nuestros clientes de comercio electrónico. Trabajo híbrido en Medellín.

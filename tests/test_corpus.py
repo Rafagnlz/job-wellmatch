@@ -153,3 +153,16 @@ def test_empty_cv_yields_empty_corpus():
 def test_corpus_get_and_skills_on_empty():
     corpus = CandidateCorpus(items=[CorpusItem(id="x", text="Python", kind="skill", source="cv", section="Skills")])
     assert corpus.skills() == ["Python"]
+
+
+def test_spanish_headings_are_recognized():
+    """A Colombian CV in Spanish: Perfil / Habilidades / Educación are real sections, not bullets."""
+    from job_scout.tools.cv_reader import extract_cv_text
+
+    cv = Path(__file__).resolve().parent.parent / "data" / "fixture_cvs" / "petro_produccion_co.pdf"
+    corpus = build_corpus(extract_cv_text(cv))
+    kinds = {item.section: item.kind for item in corpus.items}
+    assert kinds["Perfil"] == "summary"
+    assert kinds["Habilidades"] == "skill"
+    assert kinds["Educación"] == "education"
+    assert "PIPESIM" in corpus.skills()

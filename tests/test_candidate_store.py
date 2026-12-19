@@ -67,7 +67,7 @@ def test_on_load_restores_candidate_and_opens_step_two(tmp_store, sample_profile
     page_start, page_profile, profile_html, cv_text, profile, loc_choices, loc_group = app_module._on_load("t1")
 
     assert page_start["visible"] is False and page_profile["visible"] is True
-    assert "Test Candidate" in profile_html and "Restored from your last session" in profile_html
+    assert "Test Candidate" in profile_html and "Recuperado de tu última sesión" in profile_html
     assert cv_text == "cv text here"
     assert profile == sample_profile  # the RAW profile — extraction stays what was measured
     assert "Tokyo, Japan" in loc_choices and loc_group["value"] == ["Tokyo, Japan"]  # stored choice wins, remote off

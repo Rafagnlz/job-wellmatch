@@ -35,9 +35,27 @@ def _export_openai_key() -> None:
         os.environ["OPENAI_API_KEY"] = key
 
 
-@lru_cache(maxsize=8)
 def get_chat_model(model: str, temperature: float = 0.0) -> BaseChatModel:
-    """Return a cached chat model for a LangChain provider string (e.g. ``openai:gpt-4o-mini``)."""
+    """Return a cached chat model for a LangChain provider string (e.g. ``openai:gpt-4o-mini``).
+
+    With ``LLM_PROVIDER=claude_cli`` every node is routed to the person's Claude
+    Code login instead. The routing happens before the cache, so switching the
+    setting never hands back a model built for the other provider.
+    """
+    settings = get_settings()
+    if settings.llm_provider == "claude_cli" and not model.startswith("claude-cli:"):
+        model = f"claude-cli:{settings.claude_cli_model}"
+    return _build_chat_model(model, temperature)
+
+
+@lru_cache(maxsize=8)
+def _build_chat_model(model: str, temperature: float) -> BaseChatModel:
+    if model.startswith("claude-cli:"):
+        # The person's own Claude Code login (no API key). Temperature is not
+        # settable through Claude Code, so it is ignored here.
+        from job_scout.claude_cli import ChatClaudeCLI
+
+        return ChatClaudeCLI(model=model.split(":", 1)[1] or "haiku")
     if model.startswith("openai:"):
         _export_openai_key()
     return init_chat_model(model, temperature=temperature)

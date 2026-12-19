@@ -66,3 +66,8 @@ gates: ## Deterministic eval regression gate (Opik dataset access, zero LLM call
 .PHONY: search-bench
 search-bench: ## Paired soft-deadline benchmark (live job APIs, no LLM calls)
 	uv run python scripts/bench_search.py
+
+.PHONY: daily
+daily: ## Run the automatic daily search, rank, record and prepare
+	uv run python -m job_scout.tracker.daily
+

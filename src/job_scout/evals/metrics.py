@@ -114,13 +114,16 @@ class FabricationRate(BaseMetric):
         linkedin_zip: str | None = None,
         research_notes: str | None = None,
         job_context: list[str] | None = None,
+        job_description: str | None = None,
         **_: Any,
     ) -> ScoreResult:
         # Named ``pack`` (not ``output``) so it can share an evaluate() task
         # with judges whose ``output`` is the cover-letter string.
         validated = TailoringPack.model_validate(pack)
         corpus = build_corpus(cv_text, linkedin_zip)
-        report = validate_pack(validated, corpus, research_notes=research_notes, job_context=job_context)
+        report = validate_pack(
+            validated, corpus, research_notes=research_notes, job_context=job_context, job_description=job_description
+        )
         value = report.flags / report.claims_checked if report.claims_checked else 0.0
         return ScoreResult(
             name=self.name,

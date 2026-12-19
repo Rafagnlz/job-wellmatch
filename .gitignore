@@ -22,6 +22,9 @@ dist/
 
 # The locally persisted candidate (CV text + profile) — personal data, never committed
 data/candidate/
+# The tracker database and the CVs/letters the agent prepared — personal data, never committed
+data/tracker/
+data/packs/
 
 # OS
 .DS_Store

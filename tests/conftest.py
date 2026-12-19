@@ -24,6 +24,7 @@ os.environ.setdefault("OPENAI_API_KEY", "test-openai-key")
 os.environ["SCOUT_MAX_JOBS"] = "10"
 os.environ["SCOUT_MAX_REFORMULATIONS"] = "2"
 os.environ["SCOUT_FETCH_MODEL"] = ""
+os.environ["LLM_PROVIDER"] = "anthropic_api"  # a local .env with claude_cli must not make tests call Claude
 os.environ["SCOUT_RANK_BATCH"] = "4"
 os.environ["SCOUT_FAB_BULLET_RATIO"] = "0.65"
 os.environ["SCOUT_FAB_SKILL_RATIO"] = "0.85"
@@ -53,6 +54,18 @@ def _isolated_candidate_store(tmp_path, monkeypatch):
 
     monkeypatch.setattr(candidate_store, "_STORE_DIR", tmp_path / "candidate")
     monkeypatch.setattr(candidate_store, "_STORE_PATH", tmp_path / "candidate" / "profile.json")
+
+
+@pytest.fixture(autouse=True)
+def _isolated_tracker(tmp_path, monkeypatch):
+    """No test may open the REAL Mis ofertas database (data/tracker/tracker.db).
+
+    A bare ``Tracker()`` in a test used to open the person's own tracker.db
+    (found Dec 18 2026: it migrated the real file during a test run).
+    """
+    import job_scout.tracker.store as store
+
+    monkeypatch.setattr(store, "DEFAULT_PATH", tmp_path / "tracker" / "tracker.db")
 
 
 @pytest.fixture

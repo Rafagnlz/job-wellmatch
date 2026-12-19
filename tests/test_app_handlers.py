@@ -33,7 +33,7 @@ def test_on_find_populates_job_dropdown(monkeypatch, sample_profile):
     monkeypatch.setattr(app_mod, "stream_search", _fake_stream(_search_result()))
     final = list(on_find("cv text", sample_profile, "t1", []))[-1]
     select = final[4]
-    assert select["choices"] == [("Data Scientist — Acme (fit 88)", "j1")]
+    assert select["choices"] == [("Data Scientist — Acme (encaje 88)", "j1")]
     assert select["visible"] is True
 
 
@@ -42,17 +42,18 @@ def test_on_tailor_renders_pack_and_honesty_note(monkeypatch, sample_profile):
     final = list(on_tailor("j1", "t1", None, sample_profile))[-1]
     html = final[2]
     assert "Dear team," in html
-    assert "Honesty note" in html
-    assert "traced back to your CV" in html  # zero flags → quiet green line
-    # .tex download becomes visible (PDF depends on tectonic availability).
-    assert final[5]["visible"] is True
+    assert "Nota de honestidad" in html
+    assert "se comprobó contra tu hoja de vida" in html  # zero flags → quiet green line
+    # Word and PDF downloads are both offered, with or without LaTeX installed.
+    assert final[5]["visible"] is True and str(final[5]["value"]).endswith(".docx")
+    assert final[4]["visible"] is True and str(final[4]["value"]).endswith(".pdf")
 
 
 def test_on_tailor_shows_fabrication_warning(monkeypatch, sample_profile):
     result = _tailor_result(flags=2)
     monkeypatch.setattr(app_mod, "stream_tailor", _fake_stream(result))
     final = list(on_tailor("j1", "t1", None, sample_profile))[-1]
-    assert "could not be verified against your CV" in final[2]
+    assert "no se pudieron comprobar contra tu hoja de vida" in final[2]
 
 
 def test_on_tailor_without_selection_stays_on_results(monkeypatch, sample_profile):
@@ -66,7 +67,7 @@ def test_on_tailor_renders_graceful_error(monkeypatch, sample_profile):
     result = replace(TailorResult(), errors=["tailor: no search state on this thread — run a job search first"])
     monkeypatch.setattr(app_mod, "stream_tailor", _fake_stream(result))
     final = list(on_tailor("j1", "t1", None, sample_profile))[-1]
-    assert "Could not tailor this job" in final[2]
+    assert "No pudimos preparar esta postulación" in final[2]
     assert "run a job search first" in final[2]
 
 

@@ -187,6 +187,142 @@ def test_skill_subset_of_corpus_skill_passes():
     assert report.flags == 1 and report.flagged[0].where == "skill:advanced AWS solution architecture"
 
 
+def _remote_corpus() -> CandidateCorpus:
+    return CandidateCorpus(
+        items=[
+            CorpusItem(
+                id="cv-summary-001",
+                text="Senior engineer based in Berlin, open to remote or Berlin-based roles.",
+                kind="summary",
+                source="cv",
+                section="Summary",
+            ),
+            CorpusItem(
+                id="cv-bullet-001",
+                text="Mentored junior engineers and owned on-call for the data platform.",
+                kind="bullet",
+                source="cv",
+                section="Experience",
+            ),
+        ]
+    )
+
+
+# --- Hueco 1: la primera y la última frase también se revisan -------------------
+
+
+def test_invented_claim_in_last_sentence_is_flagged():
+    # No sign-off line: the last sentence is a claim, not a goodbye.
+    letter = "Dear team,\nI built streaming ingestion handling 2M events/day at PipeCorp.\nI increased revenue by 300% at Google Cloud."
+    report = validate_pack(_pack([], letter=letter), _corpus())
+    assert [f.text for f in report.flagged] == ["I increased revenue by 300% at Google Cloud."]
+
+
+def test_invented_claim_in_first_sentence_is_flagged():
+    letter = "I increased revenue by 300% at Google Cloud last year.\nI would welcome a conversation.\nBest regards, Jane"
+    report = validate_pack(_pack([], letter=letter), _corpus())
+    assert report.flags == 1 and report.flagged[0].where == "cover_letter:sentence:1"
+
+
+def test_spanish_greeting_and_signoff_are_not_checked():
+    letter = "Estimado equipo de Llanos Andinos Energy S.A.S.,\nAtentamente, Laura Ospina, 2026"
+    report = validate_pack(_pack([], letter=letter), _corpus())
+    assert report.flags == 0
+
+
+# --- Hueco 2: afirmaciones de experiencia sin números ni nombres propios ---------
+
+
+def test_experience_claim_without_numbers_or_names_is_flagged():
+    # The CV only says "open to remote", never that they WORKED remotely.
+    letter = "Dear team,\nI have worked in remote settings.\nBest regards, Jane"
+    report = validate_pack(_pack([], skills=[], letter=letter), _remote_corpus())
+    assert [f.text for f in report.flagged] == ["I have worked in remote settings."]
+
+
+def test_grounded_experience_claim_without_numbers_passes():
+    letter = "Dear team,\nI mentored junior engineers and owned on-call for the data platform.\nBest regards, Jane"
+    report = validate_pack(_pack([], skills=[], letter=letter), _remote_corpus())
+    assert report.flags == 0
+
+
+def test_spanish_experience_claim_is_checked():
+    letter = "Estimado equipo,\nHe trabajado en plataformas costa afuera.\nAtentamente, Laura"
+    report = validate_pack(_pack([], skills=[], letter=letter), _remote_corpus())
+    assert report.flags == 1
+
+
+def test_motivation_sentence_is_still_skipped():
+    letter = "Dear team,\nI noticed your posting and wanted to reach out about it.\nBest regards, Jane"
+    report = validate_pack(_pack([], skills=[], letter=letter), _remote_corpus())
+    assert report.claims_checked == 0
+
+
+def test_attitude_sentence_about_my_experience_is_not_a_claim():
+    # Seen in a real run: "my experience" here is humility, not a claim to check.
+    letter = "Dear team,\nI would rather tell you clearly where my experience stops than overstate it.\nBest regards, Jane"
+    report = validate_pack(_pack([], skills=[], letter=letter), _remote_corpus())
+    assert report.claims_checked == 0
+
+
+def _spanish_corpus() -> CandidateCorpus:
+    return CandidateCorpus(
+        items=[
+            CorpusItem(
+                id="cv-bullet-001",
+                text="Coordiné un equipo de 6 técnicos de campo en turnos 14x7.",
+                kind="bullet",
+                source="cv",
+                section="Experiencia",
+            ),
+            CorpusItem(id="cv-skill-001", text="Power BI", kind="skill", source="cv", section="Habilidades"),
+        ]
+    )
+
+
+def test_english_claim_from_a_spanish_cv_passes_on_its_facts():
+    # Seen in a real run: true, but translated, so the text never "looks like" the CV.
+    letter = "Dear team,\nI coordinated a team of 6 field technicians working 14x7 shifts.\nBest regards, Laura"
+    report = validate_pack(_pack([], skills=[], letter=letter), _spanish_corpus())
+    assert report.flags == 0
+
+
+def test_translated_claim_with_an_invented_name_is_still_flagged():
+    letter = "Dear team,\nI coordinated a team of 6 field technicians at Chevron working 14x7 shifts.\nBest regards, Laura"
+    report = validate_pack(_pack([], skills=[], letter=letter), _spanish_corpus())
+    assert report.flags == 1
+
+
+# --- Hueco 3: lo que viene de la oferta no es una invención ----------------------
+
+
+def test_job_fact_taken_from_the_posting_is_not_flagged():
+    letter = (
+        "Dear team,\nI am based in Berlin, and your team works within 3 hours of Eastern Time, "
+        "which we should discuss early.\nBest regards, Jane"
+    )
+    posting = "Fully remote. You must work within 3 hours of Eastern Time (USA/Canada)."
+    without = validate_pack(_pack([], skills=[], letter=letter), _remote_corpus())
+    with_posting = validate_pack(_pack([], skills=[], letter=letter), _remote_corpus(), job_description=posting)
+    assert without.flags == 1  # the old false alarm
+    assert with_posting.flags == 0
+
+
+def test_experience_claim_copied_from_the_posting_is_still_flagged():
+    # The posting can describe the job, never prove what the candidate did.
+    letter = "Dear team,\nI have 5 years leading Rails 8 teams.\nBest regards, Jane"
+    posting = "We need 5 years leading Rails 8 teams."
+    report = validate_pack(_pack([], skills=[], letter=letter), _remote_corpus(), job_description=posting)
+    assert report.flags == 1
+
+
+def test_job_sentence_with_an_invented_fact_is_still_flagged():
+    letter = "Dear team,\nYour Houston office and its 40 rigs sound like a great place to grow.\nBest regards, Jane"
+    posting = "Production engineer for our Bogota office."
+    report = validate_pack(_pack([], skills=[], letter=letter), _remote_corpus(), job_description=posting)
+    assert report.flags == 1
+
+
 def test_compositional_letter_claim_passes_via_pair():
     """Phase 3 #9: a true sentence assembled from two corpus items is not a fabrication."""
     corpus = CandidateCorpus(

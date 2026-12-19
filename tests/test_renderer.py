@@ -7,7 +7,7 @@ import shutil
 import pytest
 
 from job_scout.graph.schemas import CVContent, ExperienceEntry, TailoredBullet
-from job_scout.renderer import OVERLEAF_HINT, latex_escape, render_pdf, render_tex
+from job_scout.renderer import latex_escape, render_pdf, render_tex
 
 _HAS_TECTONIC = shutil.which("tectonic") is not None
 
@@ -85,8 +85,43 @@ def test_render_pdf_degrades_without_tectonic(tmp_path, monkeypatch):
     monkeypatch.setattr(renderer_mod, "tectonic_path", lambda: None)
     result = render_pdf(_cv(), "Jane", tmp_path)
     assert result.tex_path.exists()
-    assert result.pdf_path is None
-    assert result.message == OVERLEAF_HINT
+    # No LaTeX on a normal PC: Word + PDF are still written in pure Python.
+    assert result.docx_path is not None and result.docx_path.exists()
+    assert result.pdf_path is not None and result.pdf_path.read_bytes()[:5] == b"%PDF-"
+    assert result.message == ""
+
+
+def test_cv_files_speak_the_cv_language(tmp_path):
+    from docx import Document
+
+    from job_scout.cv_document import cv_language, write_docx, write_pdf
+    from job_scout.graph.schemas import CVContent, ExperienceEntry, TailoredBullet
+
+    cv = CVContent(
+        headline="Ingeniera de petróleos con 7 años de experiencia",
+        summary="Ingeniera de producción con experiencia en campos de crudo pesado y en análisis de fallas.",
+        experience=[
+            ExperienceEntry(
+                role="Ingeniera de producción",
+                company="Orinoquía Petróleo",
+                dates="2019–2024",
+                bullets=[TailoredBullet(text="Redujo las fallas de bombas en un 20 % — análisis de causa raíz", corpus_ref="e1")],
+            )
+        ],
+        skills=["Petrel", "Power BI"],
+        education=["Ingeniería de Petróleos, Universidad de América"],
+    )
+    assert cv_language(cv) == "es" and cv_language(_cv()) == "en"
+    text = "\n".join(p.text for p in Document(str(write_docx(cv, "Laura Ñúñez", tmp_path / "cv.docx"))).paragraphs)
+    assert "EXPERIENCIA" in text and "Laura Ñúñez" in text and "Petrel · Power BI" in text
+    assert write_pdf(cv, "Laura Ñúñez", tmp_path / "cv.pdf").stat().st_size > 1000
+
+
+def test_pdf_falls_back_to_core_font_without_windows_fonts(tmp_path, monkeypatch):
+    import job_scout.cv_document as cvd
+
+    monkeypatch.setattr(cvd, "_FONT_DIR", tmp_path / "no-fonts")
+    assert cvd.write_pdf(_cv(), "Jane — Ñ “Doe”", tmp_path / "cv.pdf").read_bytes()[:5] == b"%PDF-"
 
 
 @pytest.mark.compile
@@ -96,3 +131,22 @@ def test_render_pdf_compiles_with_tectonic(tmp_path):
     assert result.pdf_path is not None
     assert result.pdf_path.exists()
     assert result.pdf_path.stat().st_size > 1000
+
+
+def test_contact_line_is_copied_from_the_cv_not_invented():
+    from job_scout.cv_document import contact_line
+
+    text = "Laura Ospina\nlaura.ospina@correo.co | +57 310 555 1234 | linkedin.com/in/laura-ospina/\nCampo X 2019-2024"
+    assert contact_line(text) == "laura.ospina@correo.co · +57 310 555 1234 · linkedin.com/in/laura-ospina"
+    assert contact_line("Experiencia 2019-2024, 35 pozos") == ""  # dates and counts are not phones
+
+
+def test_render_uses_the_saved_cv_contact(tmp_path, sample_profile):
+    from docx import Document
+
+    from job_scout import candidate_store
+
+    candidate_store.save_candidate(sample_profile, "Jane Doe\njane@doe.dev  (601) 555-0199")
+    result = render_pdf(_cv(), "Jane", tmp_path)
+    text = "\n".join(p.text for p in Document(str(result.docx_path)).paragraphs)
+    assert "jane@doe.dev · (601) 555-0199" in text

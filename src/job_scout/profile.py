@@ -24,7 +24,7 @@ Fill in every field:
 - years_experience: total years of professional experience as a number, or null.
 - locations: locations where they could work.
 - languages: spoken languages.
-- remote_ok: true if they are open to remote work.
+- remote_ok: true. Set false only if the CV explicitly says on-site only (a CV rarely mentions remote work: silence means open).
 - raw_summary: a 3-4 sentence summary, starting with their most recent experience.
 
 CV text:

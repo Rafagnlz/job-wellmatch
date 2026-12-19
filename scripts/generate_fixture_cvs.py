@@ -7,6 +7,7 @@ reader needs zero setup:
   - senior_mle_eu.pdf       senior ML Engineer, Berlin / EU
   - career_changer_in.pdf   teacher pivoting into data, India (thin experience)
   - german_pm_de.pdf        product/data role, written in German (non-English)
+  - petro_produccion_co.pdf production/HSE petroleum engineer, Colombia, in Spanish
 
 Run:  uv run python scripts/generate_fixture_cvs.py
 Output is deterministic, so regenerating produces byte-stable-ish PDFs (fpdf2
@@ -230,6 +231,52 @@ def german_pm_de() -> None:
     _save(pdf, "german_pm_de.pdf")
 
 
+def petro_produccion_co() -> None:
+    pdf = _pdf()
+    _render(
+        pdf,
+        "Laura Ospina Restrepo",
+        "Bogotá, Colombia  |  laura.ospina@example.com  |  Español, Inglés (intermedio)",
+        [
+            (
+                "Perfil",
+                [
+                    "Ingeniera de Petróleos con 7 años de experiencia en ingeniería de producción y levantamiento "
+                    "artificial en campos de crudo pesado de los Llanos Orientales. Experiencia en seguridad de "
+                    "procesos y HSE en campo. Disponible para trabajo en campo por turnos; abierta a roles "
+                    "remotos o híbridos en Bogotá.",
+                ],
+            ),
+            (
+                "Habilidades",
+                [
+                    "Análisis nodal, bombeo electrosumergible (BES), bombeo mecánico, PIPESIM, OFM, "
+                    "pruebas de pozo, ISO 45001, análisis de causa raíz, Excel, Power BI.",
+                ],
+            ),
+            (
+                "Experiencia",
+                [
+                    "Ingeniera de Producción, Llanos Andinos Energy S.A.S. (2021-2026)",
+                    "- Optimicé 35 pozos con bombeo electrosumergible y aumenté la producción del campo en 8%.",
+                    "- Lideré análisis de causa raíz de fallas de equipos BES y reduje las fallas en 20%.",
+                    "- Coordiné un equipo de 6 técnicos de campo en turnos 14x7.",
+                    "Ingeniera HSE Junior, Servicios Petroleros del Casanare Ltda. (2019-2021)",
+                    "- Implementé el sistema de gestión ISO 45001 en 3 locaciones de perforación.",
+                    "- Dicté inducciones de seguridad a contratistas.",
+                ],
+            ),
+            (
+                "Educación",
+                [
+                    "Ingeniería de Petróleos, Universidad de los Llanos Petroleros (2018).",
+                ],
+            ),
+        ],
+    )
+    _save(pdf, "petro_produccion_co.pdf")
+
+
 def main() -> None:
     import argparse
 
@@ -239,7 +286,8 @@ def main() -> None:
     senior_mle_eu()
     career_changer_in()
     german_pm_de()
-    print(f"\n4 fixture CVs written to {OUT_DIR}")
+    petro_produccion_co()
+    print(f"\n5 fixture CVs written to {OUT_DIR}")
 
 
 if __name__ == "__main__":

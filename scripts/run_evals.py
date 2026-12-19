@@ -79,8 +79,23 @@ def _experiment_config(model: str, judge_model: str | None = None) -> dict:
 
 
 def _judge_model_name(judge_model: str | None) -> str:
-    # GEval/Hallucination accept LiteLLM-style names; None = library default.
-    return judge_model or "gpt-4o-mini"
+    # GEval/Hallucination accept LiteLLM-style names. With LLM_PROVIDER=claude_cli
+    # the default judge is the person's own Claude login (no API key, no bill).
+    if judge_model:
+        return judge_model
+    from job_scout.config import get_settings
+
+    settings = get_settings()
+    return f"claude-cli:{settings.claude_cli_model}" if settings.llm_provider == "claude_cli" else "gpt-4o-mini"
+
+
+def _judge(name: str):
+    """The model object a metric needs: a ``ClaudeCLIJudge`` for ``claude-cli:*``, else the LiteLLM name."""
+    if name.startswith("claude-cli:"):
+        from job_scout.evals.claude_judge import ClaudeCLIJudge
+
+        return ClaudeCLIJudge(name.split(":", 1)[1] or "haiku")
+    return name
 
 
 def _print_experiment(result) -> None:
@@ -140,7 +155,8 @@ def run_ranking(model: str, judge_model: str | None) -> None:
 
     client = _client()
     dataset = client.get_or_create_dataset(RANKING_DATASET)
-    judge = _judge_model_name(judge_model or model)
+    # The task model doubles as judge only on the API path; claude_cli has its own default judge.
+    judge = _judge_model_name(judge_model or (None if model.startswith("claude-cli:") else model))
 
     def task(item: dict) -> dict:
         profile = item.get("profile", {})
@@ -155,9 +171,9 @@ def run_ranking(model: str, judge_model: str | None) -> None:
         dataset=dataset,
         task=task,
         scoring_metrics=[
-            fit_explanation_quality(judge),
-            Hallucination(model=judge),
-            AnswerRelevance(model=judge),
+            fit_explanation_quality(_judge(judge)),
+            Hallucination(model=_judge(judge)),
+            AnswerRelevance(model=_judge(judge)),
         ],
         experiment_name=f"ranking-judge-{judge.split('/')[-1]}",
         experiment_config=_experiment_config(model, judge),
@@ -216,6 +232,7 @@ def run_tailoring(model: str, judge_model: str | None) -> None:
             "pack": pack.model_dump(),
             "cv_text": item["cv_text"],
             "job_context": [f"{item['job_title']} at {item['job_company']}", item["job_company"]],
+            "job_description": item.get("job_description", ""),  # same grounding as the live validator
             "input": f"Write a cover letter for {item['job_title']} at {item['job_company']}",
             "output": pack.cover_letter,
             "context": [item["cv_text"][:3000]],
@@ -224,7 +241,7 @@ def run_tailoring(model: str, judge_model: str | None) -> None:
     result = evaluate(
         dataset=dataset,
         task=task,
-        scoring_metrics=[FabricationRate(), Hallucination(model=judge)],
+        scoring_metrics=[FabricationRate(), Hallucination(model=_judge(judge))],
         experiment_name=f"tailoring-{model.split(':')[-1]}",
         experiment_config=_experiment_config(model, judge),
         task_threads=2,
@@ -268,9 +285,9 @@ def run_trajectory(judge_model: str | None, min_traces: int = 20) -> None:
     print(f"scoring trajectories on up to {len(traces)} traces with judge {judge}")
 
     metrics = {
-        "trajectory_accuracy": TrajectoryAccuracy(model=judge, track=False),
-        "agent_tool_correctness": AgentToolCorrectnessJudge(model=judge, track=False),
-        "agent_task_completion": AgentTaskCompletionJudge(model=judge, track=False),
+        "trajectory_accuracy": TrajectoryAccuracy(model=_judge(judge), track=False),
+        "agent_tool_correctness": AgentToolCorrectnessJudge(model=_judge(judge), track=False),
+        "agent_task_completion": AgentTaskCompletionJudge(model=_judge(judge), track=False),
     }
     rows: list[dict] = []
     scored = 0
@@ -321,7 +338,7 @@ def run_calibration(judge_model: str | None) -> None:
     from job_scout.evals.metrics import fit_explanation_quality
 
     judge = _judge_model_name(judge_model)
-    metric = fit_explanation_quality(judge)
+    metric = fit_explanation_quality(_judge(judge))
     pairs: list[tuple[int, int]] = []
     for row in rows:
         score = metric.score(

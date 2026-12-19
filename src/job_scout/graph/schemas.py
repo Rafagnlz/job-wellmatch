@@ -31,7 +31,7 @@ class Profile(BaseModel):
     years_experience: float | None = None
     locations: list[str] = Field(default_factory=list)
     languages: list[str] = Field(default_factory=list)
-    remote_ok: bool = False
+    remote_ok: bool = True  # a preference, default open: a CV almost never says "remote"
     raw_summary: str = ""
 
 

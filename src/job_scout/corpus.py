@@ -31,14 +31,20 @@ CorpusKind = Literal["bullet", "skill", "education", "summary"]
 CorpusSource = Literal["cv", "linkedin"]
 
 # Section-heading keywords → the kind of items the section yields. Includes the
-# German headings used by the non-English fixture CV. Anything unmatched is
-# treated as experience (bullets) — the safest default for tailoring.
-_SUMMARY_HEADINGS = {"summary", "profile", "about", "objective", "zusammenfassung", "profil"}
-_SKILL_HEADINGS = {"skills", "kenntnisse", "technologies", "tools", "competencies", "skills & tools"}
-_EDUCATION_HEADINGS = {"education", "ausbildung", "bildung", "studium"}
+# German and Spanish headings used by the non-English fixture CVs. Anything
+# unmatched is treated as experience (bullets) — the safest default for tailoring.
+_SUMMARY_HEADINGS = {
+    "summary", "profile", "about", "objective", "zusammenfassung", "profil",
+    "perfil", "perfil profesional", "resumen", "resumen profesional", "acerca de mí", "objetivo",
+}  # fmt: skip
+_SKILL_HEADINGS = {"skills", "kenntnisse", "technologies", "tools", "competencies", "skills & tools", "habilidades"}
+_EDUCATION_HEADINGS = {"education", "ausbildung", "bildung", "studium", "educación", "formación", "formación académica", "estudios"}
 # A heading containing any of these words is a skills section even when it is
-# not an exact match ("Technical Skills", "Tech Stack", "Skills & Tools").
-_SKILL_HEADING_WORDS = {"skills", "skill", "kenntnisse", "technologies", "tools", "competencies", "stack"}
+# not an exact match ("Technical Skills", "Tech Stack", "Skills & Tools", "Habilidades técnicas").
+_SKILL_HEADING_WORDS = {
+    "skills", "skill", "kenntnisse", "technologies", "tools", "competencies", "stack",
+    "habilidades", "competencias", "conocimientos", "herramientas",
+}  # fmt: skip
 
 _BULLET_GLYPHS = ("-", "•", "*", "–", "◦")
 _TERMINAL_PUNCT = (".", "!", "?", ":", ";")

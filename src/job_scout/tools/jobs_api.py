@@ -37,6 +37,11 @@ DEFAULT_COUNTRY = "us"
 CACHE_PATH = Path(__file__).resolve().parent.parent.parent.parent / "data" / "cached_jobs.json"
 
 _COUNTRY_CODES: dict[str, str] = {
+    # Latin America first: order matters (first keyword found wins) and "new mexico" must beat "mexico".
+    "new mexico": "us",
+    "colombia": "co", "bogotá": "co", "bogota": "co", "medellín": "co", "medellin": "co", "barranquilla": "co",
+    "cartagena": "co", "bucaramanga": "co",
+    "méxico": "mx", "mexico": "mx", "argentina": "ar", "chile": "cl", "perú": "pe", "peru": "pe", "ecuador": "ec",
     "united states": "us", "usa": "us", "us": "us", "america": "us",
     "united kingdom": "gb", "uk": "gb", "england": "gb", "london": "gb",
     "germany": "de", "deutschland": "de", "berlin": "de", "munich": "de", "münchen": "de",
@@ -302,6 +307,8 @@ def run_search(
     are merged, deduped by ``(title, company)`` and capped at ``limit``. The
     sources are injectable for testing. ``sources_used`` goes into trace metadata.
     """
+    if country and not (len(country.strip()) == 2 and country.strip().isalpha()):
+        country = location_to_country(country)  # the model answered "Colombia", the APIs want "co"
     jsearch = jsearch or JSearchSource()
     adzuna = adzuna or AdzunaSource()
     remotive = remotive or RemotiveSource()
