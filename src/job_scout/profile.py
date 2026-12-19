@@ -14,11 +14,14 @@ from job_scout.llm import get_chat_model
 
 EXTRACT_PROFILE_PROMPT_NAME = "extract_profile"
 
+# Hand edit, 2026-12-19 (Job WellMatch): the seniority line gave no rule, so the same 7-year CV came back
+# as "senior" about half the time and "mid" the other half, in Spanish and in English alike, and that
+# coin flip moved some fit scores by up to 15 points. It now states the rule (years first).
 EXTRACT_PROFILE_PROMPT = """You are a recruiting assistant. Read the CV text below and extract a structured candidate profile.
 
 Fill in every field:
 - name: the candidate's name, or null if not present.
-- seniority: one of junior, mid, senior, lead, or unknown.
+- seniority: one of junior, mid, senior, lead, or unknown. Decide it from the total years of professional experience, in this order: under 2 years = junior; 2 to under 5 = mid; 5 or more = senior. Use lead only when the person manages people or owns a team's results (coordinating a crew is not enough) AND has 8 or more years. Use unknown only if the CV gives no dates or years.
 - primary_roles: the job titles/roles this person is a fit for, ordered with their current or most recent role first.
 - skills: a list of their skills, lowercased.
 - years_experience: total years of professional experience as a number, or null.

@@ -1,0 +1,27 @@
+# The same three fictional postings as petro_eval_postings.yaml, translated to English
+# (same job_id, same facts and figures; only the language changes). Used by
+# scripts/run_language_matrix.py to check that language does not change the outcome.
+- job_id: eval-petro-alta
+  title: Senior Production Engineer
+  company: Orinoquía Petróleo S.A.S.
+  location: Yopal, Casanare, Colombia
+  description: >-
+    We are looking for a production engineer with 5+ years in heavy-oil fields. Responsibilities:
+    well optimization with electrosubmersible pumping (ESP) and rod pumping, nodal analysis in PIPESIM,
+    equipment failure follow-up, coordination of field crews. 14x7 shifts in Yopal.
+    Desirable: experience in enhanced oil recovery (water injection), technical English, Power BI.
+- job_id: eval-petro-media
+  title: Drilling HSE Coordinator
+  company: Taladros del Meta Ltda.
+  location: Villavicencio, Meta, Colombia
+  description: >-
+    HSE Coordinator for drilling operations. Requirements: 8+ years in drilling HSE,
+    valid occupational health license, ISO 45001 and ISO 14001 auditor, HSE indicator management
+    and leadership of teams of 15+ people. Availability for field shifts.
+- job_id: eval-petro-baja
+  title: React Frontend Developer
+  company: Pixel Andino S.A.S.
+  location: Medellín, Colombia
+  description: >-
+    Frontend developer with 3+ years in React, TypeScript and CSS. You will build web interfaces
+    for our e-commerce customers. Hybrid work in Medellín.

@@ -20,6 +20,7 @@ from job_scout.config import get_settings
 from job_scout.corpus import build_corpus
 from job_scout.graph.nodes.rank_jobs import _render_profile
 from job_scout.graph.prompts.tailor import RESEARCH_RULE, TAILOR_PROMPT
+from job_scout.language import document_language, language_name
 from job_scout.graph.schemas import RankedJob, TailoringPack
 from job_scout.graph.state import AgentState
 from job_scout.llm import ensure_budget, get_chat_model
@@ -74,7 +75,11 @@ def tailor(state: AgentState) -> dict:
     ensure_budget(calls, 1, settings.max_llm_calls_per_run)
 
     model = get_chat_model(settings.scout_tailor_model, temperature=0.3).with_structured_output(TailoringPack)
+    # The languages are decided here, by code, so the model never has to guess them.
+    doc_lang = document_language(f"{ranked.job.title}\n{ranked.job.description}", state.get("cv_text", ""))
     prompt = TAILOR_PROMPT.format(
+        document_language=language_name(doc_lang),
+        answer_language=language_name(settings.ui_language),
         research_rule=RESEARCH_RULE if research else "",
         profile=_render_profile(profile),
         corpus=corpus.render_for_prompt(),

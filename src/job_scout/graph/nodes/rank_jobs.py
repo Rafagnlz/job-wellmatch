@@ -14,6 +14,7 @@ from job_scout.config import get_settings
 from job_scout.graph.prompts.rank_jobs import RANK_JOBS_PROMPT
 from job_scout.graph.schemas import JobPosting, JobScores, Profile, RankedJob
 from job_scout.graph.state import AgentState
+from job_scout.language import language_name
 from job_scout.llm import ensure_budget, get_chat_model
 
 # Batch size is a latency knob (SCOUT_RANK_BATCH): output tokens — and so batch
@@ -83,7 +84,11 @@ def rank_jobs(state: AgentState) -> dict:
     model = get_chat_model(settings.scout_model, temperature=0.0).with_structured_output(JobScores)
 
     def score_batch(batch: list[JobPosting]) -> JobScores:
-        prompt = RANK_JOBS_PROMPT.format(profile=_render_profile(profile), jobs=_render_jobs(batch))
+        prompt = RANK_JOBS_PROMPT.format(
+            profile=_render_profile(profile),
+            jobs=_render_jobs(batch),
+            answer_language=language_name(settings.ui_language),
+        )
         return model.invoke(prompt)
 
     # Batches are independent, so they run concurrently — ranking latency is the

@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     # It only changes what the app SAYS (a visible notice, no link to someone else's dashboard);
     # the traces themselves are controlled by the OPIK_* settings above.
     support_mode: bool = Field(default=False, alias="SUPPORT_MODE")
+    # Language of the text written FOR the candidate (fit explanations, gaps, honesty note): "es" or "en".
+    # Independent of the language of the CV and of the postings. See job_scout/language.py.
+    ui_language: str = Field(default="es", alias="UI_LANGUAGE")
 
     jsearch_api_key: SecretStr = Field(default=SecretStr(""), alias="JSEARCH_API_KEY")
     adzuna_app_id: SecretStr = Field(default=SecretStr(""), alias="ADZUNA_APP_ID")

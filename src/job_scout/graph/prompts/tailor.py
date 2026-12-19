@@ -15,6 +15,13 @@ sometimes ran past 350 words or carried a note to the candidate inside the
 letter. Added a measurable range, "the letter field is only what gets sent;
 notes go in honesty_note", and the length check repeated at the end. The
 grounding rules above are unchanged.
+
+Hand edit, 2026-12-19 (Job WellMatch): the language of the letter, the CV and the honesty note was
+left to the model, so it changed from run to run and a Spanish letter written from an English CV
+translated acronyms ("ESP" became "BES") that the validator could then not find in the CV. The code
+now computes the languages and passes them in as {document_language} (the posting's) and
+{answer_language} (the interface's). Added two rules (language, names copied as written) and one
+reminder at the end. Everything else is unchanged.
 """
 
 TAILOR_PROMPT_NAME = "tailor_application"
@@ -29,6 +36,8 @@ Rules:
 - The cover letter must be 200 to 350 words (hard limit: 350; at most 5 short paragraphs) and reference at least 2 specific requirements from the job description, again using only information supported by the corpus.
 - The cover_letter field holds ONLY the letter the candidate will send to the employer: greeting, body, closing and the candidate's name. Never put inside it notes to the candidate, comments about the letter, word counts, brackets, placeholders like [Company] or "Note:" lines.
 - Write an honesty_note naming the real gaps between the candidate and this job that they should not paper over. Anything meant for the candidate, not the employer, goes in honesty_note.
+- Language: write the cover letter and the CV headline, summary and bullets in {document_language}, whatever language the corpus is written in. Write honesty_note in {answer_language}.
+- Names stay as written: copy proper nouns, acronyms, tool and product names, certifications, employers and institutions exactly as they appear in the corpus. Never translate or replace them (if the corpus says ESP, write ESP). Ordinary words and job titles may be translated.
 - Ensure all generated text remains fully grounded in and traceable to the source corpus to prevent hallucination or inconsistency.
 {research_rule}
 
@@ -44,7 +53,7 @@ Target job:
 Company research (may be empty):
 {research}
 
-Before answering, check the cover letter: 350 words or fewer, and nothing in it is addressed to the candidate.
+Before answering, check the cover letter: 350 words or fewer, and nothing in it is addressed to the candidate. Check the language: letter and CV in {document_language}, honesty_note in {answer_language}, names copied exactly as in the corpus.
 """
 
 # Appended to the rules only when research notes are present.

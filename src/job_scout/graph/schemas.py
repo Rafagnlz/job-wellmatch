@@ -129,6 +129,26 @@ class FlaggedClaim(BaseModel):
     best_match_ratio: float = 0.0
 
 
+class ClearedClaim(BaseModel):
+    """A claim the validator flagged and the second reading cleared, with the CV passage that backs it."""
+
+    where: str
+    text: str
+    evidence: str  # copied from the CV and verified to be in it
+
+
+class AdjudicationVerdict(BaseModel):
+    """The second reader's verdict on one flagged claim."""
+
+    id: int
+    supported: bool
+    evidence: str = ""
+
+
+class AdjudicationResult(BaseModel):
+    verdicts: list[AdjudicationVerdict] = Field(default_factory=list)
+
+
 class FabricationReport(BaseModel):
     """Deterministic validator output: flagged claims, never a retry signal.
 
@@ -140,6 +160,8 @@ class FabricationReport(BaseModel):
     flags: int = 0
     claims_checked: int = 0
     flagged: list[FlaggedClaim] = Field(default_factory=list)
+    # Claims flagged by the deterministic pass and then cleared by the second reading (never numbers).
+    cleared: list[ClearedClaim] = Field(default_factory=list)
     # The knob values this report ran with — recorded so every trace states
     # what produced the flags, making threshold tuning measurable in Opik.
     thresholds: dict[str, float] = Field(default_factory=dict)

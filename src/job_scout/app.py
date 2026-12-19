@@ -570,8 +570,15 @@ def _clip(text: str, limit: int = 260) -> str:
 
 def _fabrication_html(result: TailorResult) -> str:
     """Render the validator verdict — never hidden, whatever it says."""
+    cleared = result.fabrication_report.cleared if result.fabrication_report else []
+    second = (
+        f"<br><span class='js-fab-reason'>{len(cleared)} de ellas se comprobaron con una segunda lectura, "
+        "porque están en otro idioma que tu hoja de vida; cada una se respalda con una frase textual de tu hoja de vida.</span>"
+        if cleared
+        else ""
+    )
     if result.fabrication_flags == 0:
-        return '<div class="js-fab-ok">✓ Cada frase de esta postulación se comprobó contra tu hoja de vida.</div>'
+        return f'<div class="js-fab-ok">✓ Cada frase de esta postulación se comprobó contra tu hoja de vida.{second}</div>'
     report = result.fabrication_report
     items = ""
     if report:

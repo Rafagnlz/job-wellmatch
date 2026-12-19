@@ -9,8 +9,11 @@ back to ``tailor``).
 
 from __future__ import annotations
 
+from job_scout.adjudication import adjudicate
+from job_scout.config import get_settings
 from job_scout.corpus import build_corpus
 from job_scout.graph.state import AgentState
+from job_scout.llm import LLMBudgetExceededError, ensure_budget
 from job_scout.validation import validate_pack
 
 
@@ -37,4 +40,17 @@ def validate_tailoring(state: AgentState) -> dict:
         job_description=ranked.job.description if ranked else None,
         cv_text=state.get("cv_text", ""),
     )
-    return {"fabrication_flags": report.flags, "fabrication_report": report}
+    update: dict = {}
+    if report.flags:
+        # Second reading of what the word-by-word check flagged (e.g. a skill translated into the
+        # posting's language). One call, only when something is flagged, and it never loosens a figure.
+        calls = state.get("llm_calls", 0)
+        try:
+            ensure_budget(calls, 1, get_settings().max_llm_calls_per_run)
+            job_text = f"{ranked.job.title} at {ranked.job.company}\n{ranked.job.description}" if ranked else ""
+            report, used_llm = adjudicate(report, state.get("cv_text", ""), job_text=job_text)
+            if used_llm:
+                update["llm_calls"] = calls + 1
+        except LLMBudgetExceededError:
+            pass  # no budget left: keep the deterministic flags as they are
+    return {**update, "fabrication_flags": report.flags, "fabrication_report": report}
