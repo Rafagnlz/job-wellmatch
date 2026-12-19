@@ -35,5 +35,6 @@ def validate_tailoring(state: AgentState) -> dict:
         research_notes=state.get("research_notes"),
         job_context=job_context,
         job_description=ranked.job.description if ranked else None,
+        cv_text=state.get("cv_text", ""),
     )
     return {"fabrication_flags": report.flags, "fabrication_report": report}

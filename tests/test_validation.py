@@ -38,15 +38,16 @@ def test_threshold_defaults_are_documented():
 
 def test_thresholds_are_recorded_in_the_report():
     report = validate_pack(_pack([]), _corpus())
-    assert report.thresholds == {"bullet": 0.65, "skill": 0.85, "letter": 0.55}
+    assert report.thresholds == {"bullet": 0.65, "bullet_soft": 0.40, "skill": 0.85, "letter": 0.55}
 
 
-def test_thresholds_are_env_tunable(monkeypatch):
-    monkeypatch.setenv("SCOUT_FAB_BULLET_RATIO", "0.99")
+def test_soft_floor_is_env_tunable(monkeypatch):
+    # A bullet with no figures or names is judged by wording alone, against the soft floor.
+    bullet = TailoredBullet(text="Built streaming ingestion pipelines", corpus_ref="cv-bullet-002")
+    assert validate_pack(_pack([bullet]), _corpus()).flags == 0
+    monkeypatch.setenv("SCOUT_FAB_SOFT_RATIO", "0.99")
     get_settings.cache_clear()
-    bullet = TailoredBullet(text="Built streaming ingestion pipelines handling 2M events/day", corpus_ref="cv-bullet-002")
-    report = validate_pack(_pack([bullet]), _corpus())
-    assert report.flags == 1  # the same close rewrite that passes at the default
+    assert validate_pack(_pack([bullet]), _corpus()).flags == 1
 
 
 def test_close_rewrite_passes():
@@ -351,3 +352,88 @@ def test_compositional_letter_claim_passes_via_pair():
     pack = _pack([], skills=[], letter=letter)
     report = validate_pack(pack, corpus)
     assert report.flags == 0
+
+
+# --- Dec 2026 rule: figures and names are strict, wording (and language) is soft ---
+
+SPANISH_CV = """\
+Laura Ospina
+Bogot\u00e1, Colombia  |  laura@example.com  |  Espa\u00f1ol
+
+Perfil
+Ingeniera de Petr\u00f3leos con 7 a\u00f1os de experiencia.
+
+Habilidades
+bombeo electrosumergible (BES), PIPESIM, Excel.
+
+Experiencia
+Ingeniera de Producci\u00f3n, Llanos Andinos (2021-2026)
+- Optimic\u00e9 35 pozos con bombeo electrosumergible y aument\u00e9 la producci\u00f3n en 8%.
+- Dict\u00e9 inducciones de seguridad a contratistas.
+"""
+
+
+def _es_corpus():
+    return build_corpus(SPANISH_CV)
+
+
+def _ref(corpus, fragment: str) -> str:
+    return next(i.id for i in corpus.items if fragment in i.text)
+
+
+def _bullet_flags(text: str, fragment: str):
+    corpus = _es_corpus()
+    bullet = TailoredBullet(text=text, corpus_ref=_ref(corpus, fragment))
+    return validate_pack(_pack([bullet], skills=["Excel"]), corpus, cv_text=SPANISH_CV)
+
+
+def test_translated_bullet_with_the_same_figures_passes():
+    # Spanish CV, English bullet: letter similarity is low (~0.5) but every fact is true.
+    report = _bullet_flags(
+        "Optimized 35 wells with electrosubmersible pumping (BES), increasing field production by 8%.", "35 pozos"
+    )
+    assert report.flags == 0
+
+
+def test_a_changed_figure_is_flagged_even_when_the_wording_is_close():
+    report = _bullet_flags("Optimized 53 wells with electrosubmersible pumping, increasing production by 8%.", "35 pozos")
+    assert report.flags == 1
+    assert "53" in report.flagged[0].reason
+
+
+def test_a_figure_moved_from_another_bullet_is_flagged():
+    # "8%" belongs to the wells bullet; claiming it on the inductions bullet is an invention.
+    report = _bullet_flags("Delivered safety inductions to contractors, cutting incidents by 8%.", "inducciones")
+    assert report.flags == 1
+
+
+def test_an_invented_tool_name_is_flagged():
+    report = _bullet_flags("Optimized 35 wells with SAP S4 pumping dashboards, increasing production by 8%.", "35 pozos")
+    assert report.flags == 1
+    assert "sap" in report.flagged[0].reason
+
+
+def test_bullet_without_figures_passes_when_it_resembles_its_item_across_languages():
+    assert _bullet_flags("Delivered safety inductions to contractors.", "inducciones").flags == 0
+
+
+def test_bullet_without_figures_pointing_at_an_unrelated_item_is_flagged():
+    assert _bullet_flags("Managed the company payroll and annual budget.", "inducciones").flags == 1
+
+
+LETTER_OWN_CLAIM = "I have seven years of experience as a petroleum engineer in Colombia."
+
+
+def test_location_in_the_cv_header_grounds_a_letter_claim():
+    corpus = _es_corpus()  # the header ("Bogota, Colombia") is not a corpus item
+    pack = _pack([], skills=["Excel"], letter=f"Dear team,\n{LETTER_OWN_CLAIM}\nBest, Laura")
+    assert validate_pack(pack, corpus).flags == 1  # without the CV text it cannot be grounded
+    assert validate_pack(pack, corpus, cv_text=SPANISH_CV).flags == 0
+
+
+def test_years_written_in_letters_are_checked_as_numbers():
+    corpus = _es_corpus()
+    ok = _pack([], skills=["Excel"], letter="Dear team,\nI have seven years of experience as a petroleum engineer.\nBest, Laura")
+    bad = _pack([], skills=["Excel"], letter="Dear team,\nI have ten years of experience as a petroleum engineer.\nBest, Laura")
+    assert validate_pack(ok, corpus, cv_text=SPANISH_CV).flags == 0
+    assert validate_pack(bad, corpus, cv_text=SPANISH_CV).flags == 1

@@ -21,7 +21,7 @@ Built first for a friend who works in oil and gas (hence the name: *well* as in 
 |---|---|
 | ![Tailored cover letter](docs/screenshot-3-carta.jpg) | ![Follow-up tab](docs/screenshot-6-seguimiento.jpg) |
 
-More screenshots: [validator warning](docs/screenshot-2-validador.jpg) · [CV and honesty note, PDF/Word download](docs/screenshot-4-cv.jpg) · [Mis ofertas tracker](docs/screenshot-5-mis-ofertas.jpg).
+More screenshots: [CV and honesty note, PDF/Word download](docs/screenshot-4-cv.jpg) · [Mis ofertas tracker](docs/screenshot-5-mis-ofertas.jpg) · [support-mode notice](docs/screenshot-7-soporte.jpg).
 
 > **About these screenshots.** They use a *fictional* CV (`data/fixture_cvs/petro_produccion_co.pdf`, "Laura Ospina Restrepo") and no JSearch key, so the postings come from **Remotive**, which is almost all tech jobs. That is why an oil-and-gas engineer scores about 10 on the best of them: the low scores are the agent being right, not a bug. With a JSearch key the same CV gets real petroleum postings.
 
@@ -35,28 +35,37 @@ The agent is a [LangGraph](https://github.com/langchain-ai/langgraph) graph (ext
 
 - **Runs on your own Claude subscription, no API key.** `LLM_PROVIDER=claude_cli` (default) sends every LLM call through `claude -p` (Claude Code in non-interactive mode, Haiku by default) using the login the PC already has. There is no API bill and no key to leak. `anthropic_api` is still available. It is a personal-use setup: it relies on your own Claude Code login, so check Anthropic's current terms before you let other people use it through your account.
 - **It never sends anything.** Emails are only ever created as **Gmail drafts** (OAuth scope `gmail.compose`); you read them and press Send yourself. Applications are not automated either: LinkedIn, Indeed and Upwork forbid it in their terms, and a CV nobody reviewed is a bad first impression. *Human-in-the-loop by design.*
-- **A validator against invented facts.** Every claim in the tailored CV and letter is matched against the CV text; anything that cannot be traced is shown in an orange warning before you send. It is deliberately strict: in the screenshot above it flagged 6 sentences that were *true* but rewritten too far from the original wording (similarity below 0.65). It is better to over-warn than to let a made-up number reach a recruiter.
+- **A validator against invented facts: strict on what cannot be invented, soft on wording.** Every number and capitalized name in a tailored CV bullet or cover-letter sentence (35, 20%, BES, ISO 45001, a company, a tool) must exist in the CV, and the figures must come from *that* bullet, so a number moved from one achievement to another is flagged too. How the sentence is worded, or in which language, is not what is checked: numbers and names survive translation, and "seven years" is read as 7. Anything that does not trace is shown in an orange warning before you send. *Deterministic grounding check, no LLM.* **A lesson from the first demo:** the first version judged bullets by text similarity to the original line. With a Spanish CV and an English letter it flagged 6 sentences that were all true (similarity 0.47-0.55), and a warning that is wrong every time teaches people to ignore it. The check was rebuilt around figures and names; a regression test replays that exact case (0 false alarms) next to cases that must be flagged (a changed figure, a moved figure, an invented tool, "ten years"). **Known limits:** an invented claim with no numbers or names (for example "led the department") can pass, and a translated proper name ("University" for "Universidad") can raise a false alarm.
 - **Scores remember which CV made them.** Each saved score stores a fingerprint of the CV it was computed from. Upload a different CV and *Mis ofertas* warns you the scores are stale and offers **Re-puntuar** (re-score) with the agent's own ranker, keeping your progress. *Cache invalidation, applied to model outputs.*
 - **Failures are never silent.** If a run fails, the app shows it in red with the reason. If tracing breaks, the search still works.
-- **Your data stays on your PC.** CV, tracker database and generated packs are git-ignored and never leave the machine, except for the text sent to the model.
+- **Your data stays on your PC.** CV, tracker database and generated packs are git-ignored and never leave the machine, except for the text sent to the model. The one exception is opt-in and never silent: see *The owner's side* below.
 
 ## Evaluation
 
-Run with `uv run python scripts/run_local_eval.py --yes` on **18 Dec 2026** (provider `claude_cli`, judge `claude-cli:haiku`, 8 Claude calls, 77,411 input / 19,925 output tokens). It scores the real agent nodes with the same metrics the project's Opik experiments use, on **one fictional CV and three fictional postings**:
+Run with `uv run python scripts/run_local_eval.py --yes` **twice on 18 Dec 2026** (provider `claude_cli`, judge `claude-cli:haiku`, 8 Claude calls each). It scores the real agent nodes with the same metrics the project's Opik experiments use, on **one fictional CV and three fictional postings**. Run 1 used the earlier similarity-based validator; run 2, a few hours later, the current one.
 
-| Stage | Result |
-|---|---|
-| Profile extraction (field accuracy vs a hand-checked label) | **0.76** (7 fields; weakest: `seniority` = 0.00, `locations` = 0.33) |
-| Ranking: score inside the expected band | **3 of 3** (84 in [70,100], 42 in [40,75], 3 in [0,20]) |
-| Ranking: quality of the explanation (LLM judge, 0-1) | 0.80 / 0.80 / 0.60 |
-| Tailoring: fabrication rate (deterministic validator) | **0.00** (0 of 23 claims could not be grounded) |
-| Tailoring: hallucination on the cover letter (LLM judge) | **0.02** |
+| Stage | Run 1 | Run 2 |
+|---|---|---|
+| Profile extraction (field accuracy vs a hand-checked label) | 0.76 (`seniority` = 0.00, `locations` = 0.33) | **0.99** (weakest: `skills` = 0.96) |
+| Ranking: score inside the expected band | 3 of 3 (84, 42, 3) | 3 of 3 (85, 50, 3) |
+| Ranking: quality of the explanation (LLM judge, 0-1) | 0.80 / 0.80 / 0.60 | 0.70 / 0.80 / 0.70 |
+| Tailoring: fabrication rate (deterministic validator) | 0.00 (0 of 23 claims) | 0.00 (0 of 21 claims) |
+| Tailoring: hallucination on the cover letter (LLM judge) | 0.02 | 0.03 |
+| Tokens (input / output) | 77,411 / 19,925 | 75,260 / 17,700 |
+
+The extraction score moved from 0.76 to 0.99 between two runs of the same code on the same CV: **the model is not deterministic**, so a single run proves little. Treat every number here as one sample.
 
 Read it with care: it is a **small smoke test, not a benchmark**. Three postings and one CV cannot rank models; they catch regressions in the wiring and in the prompts. The full report is written to `reports/local_eval_petro.json` when you run it.
 
 ## Tracing with Opik
 
 If you set `OPIK_API_KEY`, every run is traced in [Opik](https://www.comet.com/docs/opik) (per-source spans, the `claude -p` calls with model and tokens, cost where the provider reports one). The `claude -p` tracing was verified against a local stand-in server; no cloud Opik screenshot is included yet. Opik is optional: without keys the app works the same.
+
+## The owner's side: seeing your users' runs
+
+The product has two sides: the person who **uses** the app and the person who **built and supports** it. For the second one there is a **support mode**: when you install the app on someone else's PC, their runs go to *your* Opik workspace, one project per person (`wellmatch-<name>`), so you can see what happened when something fails, which step was slow and how many tokens it cost. The installer enables it with `-SupportProject <name>` and you paste your Opik key by hand (the script never asks for or stores keys).
+
+Because the traces include the text sent to the model (the CV and the postings), it is **informed and visible by design**: the app shows a permanent notice, "Modo soporte activo", saying the installer can see their searches and texts and how to turn it off (`OPIK_ENABLED=false`). It is meant to be used only with the person's permission. Details, a suggested consent message and the open questions (a separate workspace for the key, retention, verifying against the cloud) are in [`docs/SOPORTE.md`](docs/SOPORTE.md). Your evaluation work, independent of any user, is the experiment suite in `scripts/run_evals.py` and the local evaluation above.
 
 ## Quick start (Windows)
 
@@ -73,7 +82,7 @@ Then double-click `Abrir Job WellMatch.bat` (or run `uv run python -m job_scout.
 
 ## Tests
 
-`uv run pytest` → **224 passed, 1 skipped** (the skip is the optional LaTeX renderer). No network or keys needed: LLM steps are faked, so the tests check the wiring (idempotent recording, cost cap, visible failures, never touching the real data folder), not the model.
+`uv run pytest` → **237 passed, 1 skipped** (the skip is the optional LaTeX renderer). No network or keys needed: LLM steps are faked, so the tests check the wiring (idempotent recording, cost cap, visible failures, never touching the real data folder), not the model.
 
 ## Honest limits
 

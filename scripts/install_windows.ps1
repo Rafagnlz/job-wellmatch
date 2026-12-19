@@ -2,10 +2,13 @@
   Job WellMatch - instalador para Windows.
   Uso (PowerShell, dentro de la carpeta del proyecto):   .\scripts\install_windows.ps1 [-Schedule]
   -Schedule  deja programada la busqueda diaria (7:30 AM) con el Programador de tareas.
+  -SupportProject <nombre>  modo soporte (para quien instala en el PC de otra persona): las corridas de esta
+             instalacion se ven en el Opik de quien instala, en el proyecto <nombre>. Avisa en pantalla a la
+             usuaria. Ver docs\SOPORTE.md. La llave de Opik NO la pide el script: se pega a mano en .env.
   La IA usa la sesion de Claude Code que ya tiene este computador (claude -p): no pide claves de pago.
   No pide ni guarda claves: la de JSearch (opcional) la pega quien instala en el archivo .env.
 #>
-param([switch]$Schedule)
+param([switch]$Schedule, [string]$SupportProject = "")
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
@@ -24,6 +27,18 @@ if (-not (Test-Path .env)) {
   Copy-Item .env.example .env
   Write-Host "Creado .env (la IA usa tu sesion de Claude Code; no hace falta clave de pago)."
   Write-Host "Opcional: pega la clave de JSearch junto a JSEARCH_API_KEY= para traer mas ofertas reales."
+}
+
+# Modo soporte (opcional): solo cambia el nombre del proyecto en Opik y enciende el aviso para la usuaria.
+if ($SupportProject) {
+  $utf8 = New-Object System.Text.UTF8Encoding $false
+  $envText = [System.IO.File]::ReadAllText("$PWD\.env", $utf8)
+  $envText = $envText -replace '(?m)^OPIK_PROJECT_NAME=.*$', "OPIK_PROJECT_NAME=$SupportProject"
+  $envText = $envText -replace '(?m)^SUPPORT_MODE=.*$', 'SUPPORT_MODE=true'
+  [System.IO.File]::WriteAllText("$PWD\.env", $envText, $utf8)
+  Write-Host "Modo soporte activado para el proyecto '$SupportProject'."
+  Write-Host "  Falta pegar OPIK_API_KEY y OPIK_WORKSPACE en .env (abrelo con:  notepad .env ). Sin eso no se envia nada."
+  Write-Host "  Avisale a la persona, con sus palabras, que ahora puedes ver sus corridas (ver docs\SOPORTE.md)."
 }
 
 # Claude Code tiene que estar instalado y con la sesion iniciada una vez.

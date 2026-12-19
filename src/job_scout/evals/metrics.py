@@ -122,7 +122,12 @@ class FabricationRate(BaseMetric):
         validated = TailoringPack.model_validate(pack)
         corpus = build_corpus(cv_text, linkedin_zip)
         report = validate_pack(
-            validated, corpus, research_notes=research_notes, job_context=job_context, job_description=job_description
+            validated,
+            corpus,
+            research_notes=research_notes,
+            job_context=job_context,
+            job_description=job_description,
+            cv_text=cv_text,
         )
         value = report.flags / report.claims_checked if report.claims_checked else 0.0
         return ScoreResult(

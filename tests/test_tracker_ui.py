@@ -209,3 +209,53 @@ def test_followup_draft_note(tracker, sample_profile):
 
     assert "todavía no está conectado" in tracker_ui.draft_followup("a", create=not_configured)
     assert "No encontré" in tracker_ui.draft_followup("zzz")
+
+
+# --- Support mode: the user is always told, never silently observed -----------
+
+
+def _settings_with(monkeypatch, **env):
+    from job_scout.config import get_settings
+
+    for key in ("SUPPORT_MODE", "OPIK_API_KEY", "OPIK_ENABLED"):
+        monkeypatch.delenv(key, raising=False)
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    get_settings.cache_clear()
+
+
+def test_support_notice_is_hidden_by_default(monkeypatch):
+    from job_scout.app import _support_html
+
+    _settings_with(monkeypatch)
+    assert _support_html() == ""
+
+
+def test_support_notice_needs_both_the_mode_and_a_real_connection(monkeypatch):
+    from job_scout.app import _support_html
+
+    _settings_with(monkeypatch, SUPPORT_MODE="true")  # no key: nothing is being sent, so nothing to announce
+    assert _support_html() == ""
+
+
+def test_support_notice_is_shown_when_traces_go_to_the_owner(monkeypatch):
+    from job_scout.app import _opik_link, _support_html
+
+    _settings_with(monkeypatch, SUPPORT_MODE="true", OPIK_API_KEY="test-key")
+    html = _support_html()
+    assert "Modo soporte activo" in html and "hoja de vida" in html and "OPIK_ENABLED=false" in html
+    assert _opik_link() == ""  # the dashboard is the owner's: the user gets no link to it
+
+
+def test_turning_opik_off_removes_the_notice(monkeypatch):
+    from job_scout.app import _support_html
+
+    _settings_with(monkeypatch, SUPPORT_MODE="true", OPIK_API_KEY="test-key", OPIK_ENABLED="false")
+    assert _support_html() == ""
+
+
+def test_owner_still_gets_the_link_without_support_mode(monkeypatch):
+    from job_scout.app import _opik_link
+
+    _settings_with(monkeypatch, OPIK_API_KEY="test-key")
+    assert "ver trazas en Opik" in _opik_link()

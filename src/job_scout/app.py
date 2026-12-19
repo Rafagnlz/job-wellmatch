@@ -129,6 +129,11 @@ body::after {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
 }
 #js-header .js-mark svg { width: 30px; height: 30px; color: var(--js-accent); }
+#js-header .js-support {
+  max-width: 640px; margin: 10px auto 0; padding: 8px 14px; border-radius: 10px; text-align: left;
+  background: #FFF4E3; border: 1px solid #E9C48F; color: #6B4A12; font-size: 0.8rem; line-height: 1.35;
+}
+#js-header .js-support code { background: rgba(0,0,0,.06); padding: 0 4px; border-radius: 4px; }
 #js-header .js-mark svg.js-drop { width: 24px; height: 24px; color: #D9831F; margin-left: 2px; }
 #js-header h1 {
   font-family: 'Fraunces', Georgia, serif; font-weight: 600;
@@ -494,8 +499,12 @@ def _results_html(result: RunResult) -> str:
 
 
 def _opik_link(url: str = "") -> str:
-    """The "ver trazas en Opik" link, only when Opik tracing is really on (a person with no Opik account gets no dead link)."""
-    if not get_settings().has_opik:
+    """The "ver trazas en Opik" link, only when Opik tracing is really on (a person with no Opik account gets no dead link).
+
+    In support mode the dashboard belongs to the owner, so the user gets no link either.
+    """
+    settings = get_settings()
+    if not settings.has_opik or settings.support_mode:
         return ""
     return f'<a href="{url or opik_url()}" target="_blank" rel="noopener">ver trazas en Opik ↗</a>'
 
@@ -503,6 +512,18 @@ def _opik_link(url: str = "") -> str:
 def _trace_hint(link: str) -> str:
     """Sentence pointing at the Opik trace for a failed run; empty when Opik is off."""
     return f". La traza tiene el detalle · {link}" if link else "."
+
+
+def _support_html() -> str:
+    """Visible notice when this install sends its runs to the owner (informed consent, never silent)."""
+    settings = get_settings()
+    if not (settings.support_mode and settings.has_opik):
+        return ""
+    return (
+        '<div class="js-support">ℹ️ <b>Modo soporte activo.</b> Quien te instaló este programa puede ver tus búsquedas '
+        "y los textos que se envían al modelo, incluidos tu hoja de vida y las ofertas, para ayudarte si algo falla. "
+        "Para apagarlo, pon <code>OPIK_ENABLED=false</code> en el archivo <code>.env</code> y reinicia la app.</div>"
+    )
 
 
 def _footer_html(result: RunResult) -> str:
@@ -542,6 +563,11 @@ def _cv_preview_html(pack) -> str:
     return f'<div class="js-card js-cvprev">{"".join(parts)}</div>'
 
 
+def _clip(text: str, limit: int = 260) -> str:
+    """Shorten a flagged sentence for display, with an ellipsis (it used to cut mid-word with no sign)."""
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
 def _fabrication_html(result: TailorResult) -> str:
     """Render the validator verdict — never hidden, whatever it says."""
     if result.fabrication_flags == 0:
@@ -550,7 +576,7 @@ def _fabrication_html(result: TailorResult) -> str:
     items = ""
     if report:
         items = "".join(
-            f"<li>“{escape(f.text[:140])}”<br><span class='js-fab-reason'>{escape(f.reason)}</span></li>" for f in report.flagged
+            f"<li>“{escape(_clip(f.text))}”<br><span class='js-fab-reason'>{escape(f.reason)}</span></li>" for f in report.flagged
         )
     n = result.fabrication_flags
     return (
@@ -916,7 +942,7 @@ def build_app() -> gr.Blocks:
 
         gr.HTML(
             f'<div id="js-header"><div class="js-mark">{_MARK}<h1>Job WellMatch</h1>{_DROP}</div>'
-            f'<div><span class="js-tag">{CAPTION}</span></div></div>'
+            f'<div><span class="js-tag">{CAPTION}</span></div>{_support_html()}</div>'
         )
 
         with gr.Tabs(selected=tracker_ui.TAB_SEARCH, elem_id="js-tabs") as tabs:

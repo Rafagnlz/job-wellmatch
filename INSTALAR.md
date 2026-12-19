@@ -123,4 +123,5 @@ Es la parte más técnica. Si no la haces, Job WellMatch funciona igual y solo t
 - **Job WellMatch nunca envía nada por ti.** Tú revisas y aplicas.
 - Revisa siempre el CV y la carta: el agente revisa cada frase contra tu hoja de vida real, pero tú firmas lo que envías.
 - Tus datos (hoja de vida, ofertas, paquetes) se quedan en tu computador; solo el texto necesario viaja a Claude para que lo procese.
+- **Modo soporte (solo si quien te instaló lo activó, y con tu permiso):** arriba de la app verás un aviso naranja que dice «Modo soporte activo». Significa que esa persona puede ver tus búsquedas y los textos que se envían al modelo (tu hoja de vida, las ofertas, las cartas) para ayudarte si algo falla. Si no ves ese aviso, nadie ve nada. Para apagarlo, pon `OPIK_ENABLED=false` en el archivo `.env` y reinicia la app.
 - Esta forma de usar Claude es para **uso personal con tu propia cuenta**. No la compartas con otras personas a través de tu sesión.

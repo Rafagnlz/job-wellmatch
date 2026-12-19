@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     opik_enabled: bool = Field(default=True, alias="OPIK_ENABLED")
     # A self-hosted Opik (e.g. the Docker install) instead of Comet's cloud. Needs no API key.
     opik_url_override: str = Field(default="", alias="OPIK_URL_OVERRIDE")
+    # Support mode: this install sends its runs to the owner's Opik workspace so the owner can help.
+    # It only changes what the app SAYS (a visible notice, no link to someone else's dashboard);
+    # the traces themselves are controlled by the OPIK_* settings above.
+    support_mode: bool = Field(default=False, alias="SUPPORT_MODE")
 
     jsearch_api_key: SecretStr = Field(default=SecretStr(""), alias="JSEARCH_API_KEY")
     adzuna_app_id: SecretStr = Field(default=SecretStr(""), alias="ADZUNA_APP_ID")
@@ -74,6 +78,7 @@ class Settings(BaseSettings):
     fab_bullet_ratio: float = Field(default=0.65, alias="SCOUT_FAB_BULLET_RATIO")
     fab_skill_ratio: float = Field(default=0.85, alias="SCOUT_FAB_SKILL_RATIO")
     fab_letter_ratio: float = Field(default=0.55, alias="SCOUT_FAB_LETTER_RATIO")
+    fab_soft_ratio: float = Field(default=0.40, alias="SCOUT_FAB_SOFT_RATIO")
 
     @field_validator(
         "opik_workspace",

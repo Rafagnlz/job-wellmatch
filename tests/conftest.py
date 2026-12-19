@@ -29,6 +29,7 @@ os.environ["SCOUT_RANK_BATCH"] = "4"
 os.environ["SCOUT_FAB_BULLET_RATIO"] = "0.65"
 os.environ["SCOUT_FAB_SKILL_RATIO"] = "0.85"
 os.environ["SCOUT_FAB_LETTER_RATIO"] = "0.55"
+os.environ["SCOUT_FAB_SOFT_RATIO"] = "0.40"
 
 from job_scout.config import get_settings  # noqa: E402
 from job_scout.graph.schemas import JobPosting, Profile  # noqa: E402

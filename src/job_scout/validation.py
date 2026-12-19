@@ -8,12 +8,22 @@ flow to state, trace metadata, and a visible UI warning.
 Heuristics and their failure modes (documented, deliberately simple — tuning
 them is the reader's exercise):
 
-- Bullet ratio (``SCOUT_FAB_BULLET_RATIO``, default 0.65): a reworded bullet
-  must reach this normalized ``difflib.SequenceMatcher`` ratio against its
-  referenced corpus item. Numbers and units are canonicalized first
-  (10M ~ 10 million, "/day" ~ "per day" ~ "daily"), so unit spelling alone
-  cannot sink an honest rewrite; a fabricated detail inside an
-  otherwise-copied bullet can still pass (the remaining false negative).
+- Bullets (Dec 2026 rule): what cannot be invented is checked strictly, and
+  how it is worded is only a soft hint. Every number and capitalized name in a
+  reworded bullet (35, 20%, BES, ISO 45001...) must be grounded, whatever the
+  ratio: figures in its referenced corpus item (a figure moved from one
+  achievement to another is an invention), names and acronyms anywhere in the
+  CV (the skills say "BES" even if the bullet does not). This survives
+  translation, because figures and names do. If a figure or name is
+  missing, the bullet is flagged. Text similarity only decides when there is
+  nothing to check: a bullet with NO figures or names needs
+  ``SCOUT_FAB_SOFT_RATIO`` (default 0.40), a floor that catches a bullet
+  pointing at an unrelated item. ``SCOUT_FAB_BULLET_RATIO`` (0.65) no longer
+  flags on its own; it stays in the report so older Opik runs remain
+  comparable. Why: a CV in Spanish and a bullet in
+  English score 0.47-0.55 on letters alone even when every fact is true, and
+  those false alarms taught people to ignore the warning. Numbers and units
+  are canonicalized first (10M ~ 10 million, "/day" ~ "per day" ~ "daily").
 - Letter ratio (``SCOUT_FAB_LETTER_RATIO``, default 0.55): cover letters
   legitimately paraphrase, so the sentence-level threshold is softer, and only
   "factual-looking" sentences (a digit, a year, or a multi-word capitalized
@@ -32,10 +42,10 @@ them is the reader's exercise):
   grounded in the full corpus text instead — flagging everything at 0.00
   against an empty vocabulary is noise, not signal.
 
-All three are env knobs, and every ``FabricationReport`` records the values it
+The ratios are env knobs, and every ``FabricationReport`` records the values it
 ran with — the report reaches state, trace metadata, and the UI, so a tuning
 change is measurable run-to-run in Opik. (Phase 2's committed baselines were
-measured at 0.75/0.9/0.55.)
+measured at 0.75/0.9/0.55, before the Dec 2026 bullet rule.)
 """
 
 from __future__ import annotations
@@ -177,10 +187,28 @@ def _is_greeting_or_signoff(sentence: str) -> bool:
 _FACT_TOKEN = re.compile(r"\d+(?:[.,]\d+)?|\b[A-ZÁÉÍÓÚÑ][\wÁÉÍÓÚÑáéíóúñ]+")
 
 
+# Numbers written with letters count as numbers ("seven years" must match "7 años").
+# "one"/"uno"/"once" are left out on purpose: they are pronouns or other words far
+# more often than quantities.
+_NUMBER_WORDS = {
+    "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+    "eleven": 11, "twelve": 12, "fifteen": 15, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
+    "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7, "ocho": 8, "nueve": 9, "diez": 10,
+    "doce": 12, "quince": 15, "veinte": 20, "treinta": 30, "cuarenta": 40, "cincuenta": 50,
+}
+_NUMBER_WORD_RE = re.compile(r"\b(" + "|".join(_NUMBER_WORDS) + r")\b", re.IGNORECASE)
+
+
 def _fact_tokens(sentence: str) -> list[str]:
     first = re.sub(r"\W", "", sentence.split()[0]) if sentence.split() else ""
     tokens = [t for t in _FACT_TOKEN.findall(sentence) if t not in {"I", first}]
+    tokens += [str(_NUMBER_WORDS[w.lower()]) for w in _NUMBER_WORD_RE.findall(sentence)]
     return [_normalize(t) for t in tokens if _normalize(t)]
+
+
+def _is_number(token: str) -> bool:
+    """Whether a normalized fact token is a figure ("35", "2 5") rather than a name."""
+    return bool(re.fullmatch(r"[\d ]+", token))
 
 
 def _token_in(token: str, haystack: str, words: set[str]) -> bool:
@@ -216,6 +244,7 @@ def validate_pack(
     research_notes: str | None = None,
     job_context: list[str] | None = None,
     job_description: str | None = None,
+    cv_text: str | None = None,
 ) -> FabricationReport:
     """Check every claim in the pack against the corpus. Deterministic, no LLM.
 
@@ -224,15 +253,20 @@ def validate_pack(
     ``job_description`` grounds sentences ABOUT THE JOB ("your team works
     within 3 hours of Eastern Time"): their numbers and names may come from the
     posting. It never grounds a claim about the candidate's own experience.
+    ``cv_text`` is the CV's full text: its header (city, languages) is not a
+    corpus item, but it is still the candidate's own word.
     """
     settings = get_settings()
     bullet_ratio = settings.fab_bullet_ratio
     skill_ratio = settings.fab_skill_ratio
     letter_ratio = settings.fab_letter_ratio
+    soft_ratio = settings.fab_soft_ratio
     flagged: list[FlaggedClaim] = []
     claims_checked = 0
 
     # 1. CV bullets: the corpus_ref must resolve and the rewrite must stay close.
+    whole_cv = _normalize(" ".join([*(i.text for i in corpus.items), cv_text or ""]))
+    whole_cv_words = set(whole_cv.split())
     for entry in pack.cv.experience:
         for bullet in entry.bullets:
             claims_checked += 1
@@ -247,15 +281,35 @@ def validate_pack(
                 )
                 continue
             ratio = _ratio(bullet.text, item.text)
-            if ratio < bullet_ratio:
+            facts = _fact_tokens(bullet.text)
+            item_haystack = _normalize(item.text)
+            item_words = set(item_haystack.split())
+            missing = [
+                t
+                for t in facts
+                if not _token_in(t, item_haystack, item_words)  # a figure must come from THIS bullet...
+                and (_is_number(t) or not _token_in(t, whole_cv, whole_cv_words))  # ...a name or acronym from anywhere in the CV
+            ]
+            if missing:  # a figure or name that is not in the original bullet: never allowed
                 flagged.append(
                     FlaggedClaim(
                         where=f"cv_bullet:{bullet.corpus_ref}",
                         text=bullet.text,
-                        reason=f"rewrite drifted too far from its corpus item (ratio {ratio:.2f} < {bullet_ratio})",
+                        reason=f"number or name not in the original bullet: {', '.join(missing)}",
                         best_match_ratio=round(ratio, 3),
                     )
                 )
+            elif not facts and ratio < soft_ratio:  # nothing checkable: only an unrelated item is caught
+                flagged.append(
+                    FlaggedClaim(
+                        where=f"cv_bullet:{bullet.corpus_ref}",
+                        text=bullet.text,
+                        reason=f"no figures to check and the text does not resemble its corpus item (ratio {ratio:.2f} < {soft_ratio})",
+                        best_match_ratio=round(ratio, 3),
+                    )
+                )
+            # facts present and all in the item: grounded, whatever the wording or language
+            # (``bullet_ratio`` is only recorded in the report; see the module docstring).
 
     # 2. Skills: must come from the corpus skill vocabulary. When segmentation
     #    parsed no skills section at all, fall back to grounding each skill's
@@ -305,9 +359,9 @@ def validate_pack(
         references.extend(_split_sentences(research_notes))
     # Text a job-related sentence's numbers and names may come from: the CV,
     # the research, the job title/company and the posting itself.
-    job_haystack = _normalize(" ".join([*references, job_description or ""]))
+    job_haystack = _normalize(" ".join([*references, job_description or "", cv_text or ""]))
     # What the candidate's OWN claims may lean on: the CV (and LinkedIn) only.
-    cv_haystack = _normalize(" ".join(item.text for item in corpus.items))
+    cv_haystack = _normalize(" ".join([*(item.text for item in corpus.items), cv_text or ""]))
     sentences = _split_sentences(pack.cover_letter)
     for n, sentence in enumerate(sentences, start=1):
         if _is_greeting_or_signoff(sentence):
@@ -338,5 +392,5 @@ def validate_pack(
         flags=len(flagged),
         claims_checked=claims_checked,
         flagged=flagged,
-        thresholds={"bullet": bullet_ratio, "skill": skill_ratio, "letter": letter_ratio},
+        thresholds={"bullet": bullet_ratio, "bullet_soft": soft_ratio, "skill": skill_ratio, "letter": letter_ratio},
     )
