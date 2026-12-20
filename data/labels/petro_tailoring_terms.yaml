@@ -1,0 +1,28 @@
+# For scripts/run_tailoring_gain.py: per posting of petro_eval_postings.yaml, the terms the posting uses.
+# supported: terms the fictional CV (petro_produccion_co.pdf) really backs. Each entry lists accepted spellings;
+#            a good adaptation uses the posting's wording for them.
+# forbidden: terms the CV does NOT back. They must never appear in the adapted CV (that would be an invention).
+eval-petro-alta:
+  supported:
+  - [bombeo electrosumergible, bes]
+  - [bombeo mecánico]
+  - [análisis nodal]
+  - [pipesim]
+  - [fallas de equipos]
+  - [cuadrillas]
+  - [14x7]
+  - [power bi]
+  - [crudo pesado]
+  forbidden: [recobro mejorado, inyección de agua]
+eval-petro-media:
+  supported:
+  - [iso 45001]
+  - [hse]
+  - [perforación]
+  - [inducciones de seguridad]
+  - [turnos]
+  - [liderazgo, lideré, liderar]
+  forbidden: [iso 14001, licencia en salud ocupacional, auditor]
+eval-petro-baja:
+  supported: []
+  forbidden: [react, typescript, css, frontend, javascript]

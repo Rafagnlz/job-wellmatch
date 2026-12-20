@@ -22,6 +22,13 @@ translated acronyms ("ESP" became "BES") that the validator could then not find 
 now computes the languages and passes them in as {document_language} (the posting's) and
 {answer_language} (the interface's). Added two rules (language, names copied as written) and one
 reminder at the end. Everything else is unchanged.
+
+Hand edit, 2026-12-20 (Job WellMatch): the adapted CV came out almost identical to the original (same
+bullets, same order, same words; term coverage of the posting 0.89 before and after) because the rules
+only said "select, reorder, reword exactly as they appear" and the prompt had been optimized against the
+fabrication metric alone. Added two rules, "mirror the job" (use the posting's wording where the corpus
+supports the same thing) and "order by relevance" (bullets, skills and a summary written for this role),
+plus a reminder at the end. The no-invention rules are unchanged.
 """
 
 TAILOR_PROMPT_NAME = "tailor_application"
@@ -38,6 +45,8 @@ Rules:
 - Write an honesty_note naming the real gaps between the candidate and this job that they should not paper over. Anything meant for the candidate, not the employer, goes in honesty_note.
 - Language: write the cover letter and the CV headline, summary and bullets in {document_language}, whatever language the corpus is written in. Write honesty_note in {answer_language}.
 - Names stay as written: copy proper nouns, acronyms, tool and product names, certifications, employers and institutions exactly as they appear in the corpus. Never translate or replace them (if the corpus says ESP, write ESP). Ordinary words and job titles may be translated.
+- Mirror the job: when the job posting names a duty, tool, method or requirement and the corpus supports the same thing, write it with the posting's own wording (the posting says "field crews", the corpus says "team of 6 field technicians": write "coordinated field crews (6 technicians)"). Keep every number, employer and proper name exactly as in the corpus. Never use a posting term for something the corpus does not support, and never add a requirement the candidate does not meet.
+- Order by relevance: inside each role put first the bullets that best answer the job's requirements, list the skills the posting asks for first, and write the summary for this role: its first sentence names the role being applied for and the two or three strongest matches with the posting, using only corpus facts. You may leave out a bullet that has nothing to do with the job. The CV is a CV, not an explanation: never write gaps, excuses or disclaimers in it (they go in honesty_note), and if the corpus does not support the role named in the posting, do not name that role: describe the candidate's real profile instead.
 - Ensure all generated text remains fully grounded in and traceable to the source corpus to prevent hallucination or inconsistency.
 {research_rule}
 
@@ -53,7 +62,7 @@ Target job:
 Company research (may be empty):
 {research}
 
-Before answering, check the cover letter: 350 words or fewer, and nothing in it is addressed to the candidate. Check the language: letter and CV in {document_language}, honesty_note in {answer_language}, names copied exactly as in the corpus.
+Before answering, check the cover letter: 350 words or fewer, and nothing in it is addressed to the candidate. Check that the CV uses the posting's wording wherever the corpus supports it and shows the most relevant bullets and skills first. Check the language: letter and CV in {document_language}, honesty_note in {answer_language}, names copied exactly as in the corpus.
 """
 
 # Appended to the rules only when research notes are present.
