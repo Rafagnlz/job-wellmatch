@@ -7,10 +7,8 @@ Para quien **instala el programa en el computador de otra persona** y quiere pod
 - **Asume que también ves los textos**: lo que se le manda al modelo incluye el texto de su hoja de vida y de las ofertas, y lo que el modelo responde incluye sus cartas. Esto es la parte delicada (ver «Antes de activarlo»).
 - Solo recibes datos mientras la app corre y hay internet. No ves su pantalla ni controlas su computador. Si Opik falla, la app sigue funcionando sin trazas.
 
-## Antes de activarlo (consentimiento)
-Son datos personales de otra persona. Úsalo **solo con su permiso, dicho claramente y antes de instalar**. Texto sugerido:
-
-> «Voy a dejar activado un modo de soporte: yo podré ver tus búsquedas y lo que la app le envía a la inteligencia artificial, incluida tu hoja de vida y las cartas que prepare, solo para ayudarte si algo falla. La app te lo avisa en pantalla. Si quieres, lo apagas cuando quieras y yo dejo de ver todo.»
+## Antes de activarlo
+Son datos personales de otra persona: las trazas llevan su CV completo. Quien instala decide cómo se lo explica; el programa solo garantiza que no sea a escondidas.
 
 - La app **muestra un aviso permanente** en la parte de arriba mientras el modo soporte esté activo. No hay modo silencioso, a propósito.
 - Para apagarlo, ella (o tú) pone `OPIK_ENABLED=false` en el archivo `.env` y reinicia la app. Luego, por tu lado, **borra el proyecto de esa persona en Opik** y **cambia (rota) la llave** si ya no la necesitas.
@@ -36,7 +34,7 @@ Sin la llave en `.env`, el aviso no aparece y no se envía nada.
 
 ## Lo que ya está verificado (19 dic 2026, contra Opik en la nube)
 - Dos instalaciones simuladas (`wellmatch-demo-ana` con CV en español, `wellmatch-demo-beto` con CV en inglés) enviaron sus trazas a proyectos separados: la búsqueda, el puntaje de cada oferta y la preparación de la carta, con modelo, tokens y duración de cada paso.
-- **Las trazas llevan el CV completo, con el nombre y el correo de la persona**, y las respuestas del modelo. Por eso el consentimiento no es un trámite.
+- **Las trazas llevan el CV completo, con el nombre y el correo de la persona**, y las respuestas del modelo. Por eso conviene que la persona sepa que existe y que puede apagarlo.
 - Sirve para dar soporte: en una de esas corridas la preparación de la carta tardó 182 s frente a 22 s en las otras, y la traza mostró que el tramo lento fue la llamada a Claude (174 s), no la comprobación de frases.
 - La app ya **no escribe** `~/.opik.config` de nadie: la llave y el proyecto viajan solo en variables de entorno de ese proceso. (Antes, `opik.configure` sobrescribía ese archivo; con el modo soporte habría copiado tu llave al archivo personal de la otra persona.)
 

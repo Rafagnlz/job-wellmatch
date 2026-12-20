@@ -88,7 +88,7 @@ def draft_followup(job_id: str, create=None) -> str:
     except GmailNotConfigured as exc:
         return f'<div class="js-run">{escape(str(exc))}</div>'
     except Exception as exc:  # noqa: BLE001 - say why, the text is still below to copy
-        return f'<div class="js-run js-run-fail">No se pudo crear el borrador ({escape(str(exc))}). Copia el texto de abajo.</div>'
+        return f'<div class="js-run js-run-fail">No se pudo crear el borrador en Gmail ({escape(str(exc))}). Copia el texto de abajo y pégalo en un correo nuevo.</div>'
     return (
         '<div class="js-run">✉️ Borrador listo en tu Gmail. Revísalo, agrega el correo del reclutador y envíalo tú. '
         f'<a href="{DRAFTS_URL}" target="_blank" rel="noopener noreferrer">Abrir borradores ↗</a></div>'
@@ -330,9 +330,10 @@ def build_tracker_tabs(tabs: gr.Tabs, refresh: gr.State, run_daily_fn) -> None:
                     draft = gr.Button("✉️ Crear borrador en Gmail", variant="primary", size="sm")
                     done = gr.Button("Ya hice seguimiento", variant="secondary", size="sm")
                     status = gr.Dropdown(choices=[(_LABEL[s], s) for s in STATUSES], value=app["status"], label="Estado", scale=2)
+                gr.HTML('<div class="js-tip">✉️ El botón guarda este correo como <b>borrador en tu Gmail</b> (tu cuenta de Google). La app nunca lo envía: lo revisas y lo envías tú.</div>')
                 draft_note = gr.HTML()
                 subject, body = followup_text(app["job_id"])
-                with gr.Accordion("Ver el texto del correo", open=False):
+                with gr.Accordion("Ver el texto del correo (el mismo que irá a tu borrador de Gmail)", open=False):
                     gr.HTML(f'<div class="js-card js-letter"><b>{escape(subject)}</b>\n\n{escape(body)}</div>')
                 draft.click(lambda j=app["job_id"]: draft_followup(j), outputs=[draft_note])
                 done.click(lambda r, j=app["job_id"]: (mark_followed_up(j), bump(r))[1], inputs=[refresh], outputs=[refresh])
