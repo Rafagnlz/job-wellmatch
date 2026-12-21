@@ -29,6 +29,11 @@ only said "select, reorder, reword exactly as they appear" and the prompt had be
 fabrication metric alone. Added two rules, "mirror the job" (use the posting's wording where the corpus
 supports the same thing) and "order by relevance" (bullets, skills and a summary written for this role),
 plus a reminder at the end. The no-invention rules are unchanged.
+
+Hand edit, 2026-12-21 (Job WellMatch): for postings the candidate does not fit, the letter said things like
+"I have no documented experience in React and I do not want this letter to suggest otherwise", a comment about
+the letter itself and a confession no employer needs. Added a rule: gaps go to honesty_note, and the letter
+builds on what the corpus supports.
 """
 
 TAILOR_PROMPT_NAME = "tailor_application"
@@ -47,6 +52,7 @@ Rules:
 - Names stay as written: copy proper nouns, acronyms, tool and product names, certifications, employers and institutions exactly as they appear in the corpus. Never translate or replace them (if the corpus says ESP, write ESP). Ordinary words and job titles may be translated.
 - Mirror the job: when the job posting names a duty, tool, method or requirement and the corpus supports the same thing, write it with the posting's own wording (the posting says "field crews", the corpus says "team of 6 field technicians": write "coordinated field crews (6 technicians)"). Keep every number, employer and proper name exactly as in the corpus. Never use a posting term for something the corpus does not support, and never add a requirement the candidate does not meet.
 - Order by relevance: inside each role put first the bullets that best answer the job's requirements, list the skills the posting asks for first, and write the summary for this role: its first sentence names the role being applied for and the two or three strongest matches with the posting, using only corpus facts. You may leave out a bullet that has nothing to do with the job. The CV is a CV, not an explanation: never write gaps, excuses or disclaimers in it (they go in honesty_note), and if the corpus does not support the role named in the posting, do not name that role: describe the candidate's real profile instead.
+- Gaps stay out of the letter: never write what the candidate lacks ("I have no experience in X", "I do not have Y") and never comment on the letter itself. Gaps belong in honesty_note. For a requirement the corpus does not cover, write about the closest thing the corpus does support and the candidate's interest in learning the rest, without claiming the skill.
 - Ensure all generated text remains fully grounded in and traceable to the source corpus to prevent hallucination or inconsistency.
 {research_rule}
 

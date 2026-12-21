@@ -159,6 +159,23 @@ _EXPERIENCE_ES = re.compile(
 )
 
 
+# An admission DENIES experience ("No tengo experiencia en React", "I have no experience in X"): it asserts
+# nothing that could be invented, so there is nothing to ground. Only a plain admission counts: no figures and
+# no "but ..." clause, because "I have no React experience, but I led 30 engineers at Ecopetrol" must still be checked.
+_ADMISSION_START = re.compile(
+    r"^\W*(?:(?:sin embargo|however|honestly|to be clear|para ser claro[a]?)\s*,?\s*)?"
+    r"(?:no\s+(?:tengo|cuento\s+con|he\s+(?:trabajado|tenido|usado)|poseo)|carezco|"
+    r"i\s+(?:have\s+no|do\s+not\s+have|don'?t\s+have|have\s+not\s+(?:worked|had|used)|haven'?t\s+(?:worked|had|used)|lack))\b",
+    re.IGNORECASE,
+)
+_CONTRAST = re.compile(r"\b(?:but|though|although|however|while|pero|aunque|sin embargo|mientras)\b", re.IGNORECASE)
+
+
+def _is_admission(sentence: str) -> bool:
+    """Whether the sentence only admits a lack of experience (nothing to ground, so nothing to flag)."""
+    return bool(_ADMISSION_START.match(sentence)) and not re.search(r"\d", sentence) and not _CONTRAST.search(sentence)
+
+
 def _is_experience_claim(sentence: str) -> bool:
     """Whether the sentence asserts something about the candidate's own experience."""
     if len(sentence.split()) < 3:
@@ -364,7 +381,7 @@ def validate_pack(
     cv_haystack = _normalize(" ".join([*(item.text for item in corpus.items), cv_text or ""]))
     sentences = _split_sentences(pack.cover_letter)
     for n, sentence in enumerate(sentences, start=1):
-        if _is_greeting_or_signoff(sentence):
+        if _is_greeting_or_signoff(sentence) or _is_admission(sentence):
             continue
         if not _looks_factual(sentence):
             continue

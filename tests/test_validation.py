@@ -437,3 +437,27 @@ def test_years_written_in_letters_are_checked_as_numbers():
     bad = _pack([], skills=["Excel"], letter="Dear team,\nI have ten years of experience as a petroleum engineer.\nBest, Laura")
     assert validate_pack(ok, corpus, cv_text=SPANISH_CV).flags == 0
     assert validate_pack(bad, corpus, cv_text=SPANISH_CV).flags == 1
+
+
+# --- Admissions of a gap are not claims -------------------------------------------
+
+
+def _letter_flags(sentence: str) -> int:
+    pack = _pack([], skills=["Excel"], letter=f"Dear team,\n{sentence}\nBest, Laura")
+    return validate_pack(pack, _es_corpus(), cv_text=SPANISH_CV).flags
+
+
+def test_admitting_a_lack_of_experience_is_not_flagged():
+    assert _letter_flags("No tengo experiencia documentada en React, TypeScript ni CSS.") == 0
+    assert _letter_flags("I have no experience in React or TypeScript.") == 0
+    assert _letter_flags("I do not have experience with SAP.") == 0
+
+
+def test_an_admission_followed_by_a_made_up_claim_is_still_checked():
+    assert _letter_flags("I have no React experience, but I managed Kubernetes clusters at Ecopetrol.") == 1
+    assert _letter_flags("No tengo experiencia en React, aunque lideré un equipo de 30 ingenieros en Ecopetrol.") == 1
+    assert _letter_flags("I have no experience in sales and I led a team of 30 engineers.") == 1  # a figure: always checked
+
+
+def test_a_claim_that_merely_contains_a_negation_is_still_checked():
+    assert _letter_flags("I managed Kubernetes clusters at Ecopetrol and had no downtime.") == 1
